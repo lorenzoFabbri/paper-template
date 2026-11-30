@@ -366,6 +366,18 @@ yq_quote() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\
 
 # Each file is printed by a function and captured, because bash 3.2, which
 # macOS ships, misparses a here-document written inside $( ).
+# A paper keeps its analysis's output in its own repository, so its example is
+# commented out and points inside it. A study document reads the study's
+# results/ beside the documents, and gets the line switched on: a results file
+# that no span reads yet stops nothing.
+print_results_file() {
+    if [[ -n "$1" ]]; then
+        printf '  results-file: %s' "$1"
+    else
+        printf '  # results-file: results/results.json'
+    fi
+}
+
 print_paper_yml() {
     cat <<YAML
 # The only file this paper needs you to edit.
@@ -418,7 +430,7 @@ build:
   zotero-collection: $(yq_quote "$collection")
 
   # The analysis's exported JSON, relative to this file; [key]{.result digits=N} reads it.
-  # results-file: ../results/results.json
+$(print_results_file "$2")
 
   # Thousands separator for those numbers, as R's big.mark; none when unset.
   # results-big-mark: ","
@@ -440,10 +452,14 @@ YAML
 paper_ymls=()
 if [[ "$layout" == study ]]; then
     for i in "${!docs[@]}"; do
-        paper_ymls+=("$(print_paper_yml "${journals[$i]}")")
+        paper_ymls+=("$(print_paper_yml "${journals[$i]}" ../results/results.json)")
     done
 else
-    new_paper_yml=$(print_paper_yml "$journal")
+    results_rel=""
+    # In a study's folder, the study's results/ is as many levels up as its
+    # engine.
+    [[ $study -eq 1 ]] && results_rel="${engine_rel%engine}results/results.json"
+    new_paper_yml=$(print_paper_yml "$journal" "$results_rel")
 fi
 
 # carry paragraph <opening words> prints the template README's paragraph that

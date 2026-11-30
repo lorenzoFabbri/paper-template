@@ -248,6 +248,8 @@ carries_text "$t/README.md" "the paper's" "${paper_text[@]}"
 grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
 grep -q 'split into its own document' "$t/README.md" && fail "the paper's README says the PDF splits the supplement"
 grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
+grep -qx '  # results-file: results/results.json' "$t/paper.yml" \
+    || fail "the paper's results-file example does not point inside the paper"
 # The default style is numeric, under which the build stops on an in-text @key.
 grep -qF 'Name et al. [@key]' "$t/README.md" \
     || fail "the paper's README does not say how to name an author under a numeric style"
@@ -729,6 +731,8 @@ doc_files_are "$s/manuscript"
     || fail "the Makefile is not the engine's, with ENGINE := ../engine"
 closing_names_root_files "$WORK/study.log"
 grep -q "'/manuscript/build/' this one alone" "$WORK/study.log" || fail "the closing message does not name manuscript/build/"
+grep -qx '  results-file: \.\./results/results\.json' "$s/manuscript/paper.yml" \
+    || fail "a study document does not read the study's results file"
 grep -q 'git add manuscript' "$WORK/study.log" || fail "init does not tell the author to commit the folder"
 for target in docx pdf submit lint; do
     check "make -C manuscript $target fails from the study's root" make -C "$s/manuscript" "$target"
@@ -799,7 +803,7 @@ printf '{"primary": {"rr": 0.87136, "n": 1234567}}\n' > "$c/results/results.json
 sed -e 's|^  # results-file: |  results-file: |' -e 's|^  # results-big-mark: |  results-big-mark: |' \
     "$m/paper.yml" > "$WORK/results.yml" && cat "$WORK/results.yml" > "$m/paper.yml"
 grep -qx '  results-file: \.\./results/results\.json' "$m/paper.yml" \
-    || fail "the paper.yml init writes has no commented-out results-file to uncomment"
+    || fail "the paper.yml init writes does not name the study's results file"
 grep -qx '  results-big-mark: ","' "$m/paper.yml" \
     || fail "the paper.yml init writes has no commented-out results-big-mark to uncomment"
 awk '/\{#sec:supp\}/ { print "The risk ratio was [primary.rr]{.result digits=2} among [primary.n]{.result digits=0} people.\n" } { print }' \
@@ -829,6 +833,8 @@ if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$s/docs/manuscript" init <<< "$
 fi
 [[ "$(cat "$s/docs/manuscript/Makefile")" == "$(engine_makefile ../../engine)" ]] \
     || fail "the Makefile is not the engine's, with ENGINE := ../../engine"
+grep -qx '  results-file: \.\./\.\./results/results\.json' "$s/docs/manuscript/paper.yml" \
+    || fail "a document two folders down does not read the study's results file"
 grep -q "make docs at the study's root builds only the folders directly under it" "$WORK/study-deep.log" \
     || fail "init does not say the root's make docs leaves this folder out"
 check "make -C docs/manuscript docx fails" make -C "$s/docs/manuscript" docx
@@ -923,6 +929,9 @@ done
 listed="\`protocol/\`, \`analysis-plan/\` and \`manuscript/\`"
 grep -qF "$listed" "$t/README.md" || fail "the README does not list the documents"
 grep -qF "$listed" "$t/CLAUDE.md" || fail "CLAUDE.md does not list the documents"
+for d in protocol analysis-plan manuscript; do
+    grep -qx '  results-file: \.\./results/results\.json' "$t/$d/paper.yml" || fail "$d/ does not read the study's results file"
+done
 grep -q '{{' "$t/README.md" "$t/CLAUDE.md" && fail "a placeholder survives in the README or CLAUDE.md"
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$SRC/README.md" > "$WORK/whole.want"
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/whole.got"

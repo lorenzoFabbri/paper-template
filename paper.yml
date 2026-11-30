@@ -76,7 +76,7 @@ build:
   zotero-collection: ""
 
   # The analysis's exported JSON, relative to this file; [key]{.result digits=N} reads it.
-  # results-file: ../results/results.json
+  # results-file: results/results.json
 
   # Thousands separator for those numbers, as R's big.mark; none when unset.
   # results-big-mark: ","

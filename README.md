@@ -73,11 +73,11 @@ institute:
 
 ### Numbers from the analysis
 
-A number the analysis produced is written as a pointer into the file the analysis exports, never typed: `[primary.rr]{.result digits=2}` prints the value that file holds under `primary.rr`, rounded to two decimal places. The file is one JSON object of unrounded numbers, and a key is a dotted path into nested objects, so `primary.rr` reads `{"primary": {"rr": 0.87136}}`. `paper.yml` names the file, relative to the folder `paper.yml` is in:
+A number the analysis produced is written as a pointer into the file the analysis exports, never typed: `[primary.rr]{.result digits=2}` prints the value that file holds under `primary.rr`, rounded to two decimal places. The file is one JSON object of unrounded numbers, and a key is a dotted path into nested objects, so `primary.rr` reads `{"primary": {"rr": 0.87136}}`. `paper.yml` names the file, relative to the folder `paper.yml` is in. A paper keeps it in its own repository, as `results/results.json`; a study keeps it in `results/` beside the documents, and init writes each document's `paper.yml` with `../results/results.json` already set:
 
 ```yaml
 build:
-  results-file: ../results/results.json
+  results-file: results/results.json
   results-big-mark: ","      # optional; without it, no thousands separator
 ```
 
