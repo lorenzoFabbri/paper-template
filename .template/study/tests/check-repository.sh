@@ -61,11 +61,11 @@ tracked_ignored=$(rules ls-files -ci --exclude-standard)
 [ -z "$tracked_ignored" ] || fail "tracked files that the ignore rules exclude:
 $tracked_ignored"
 
-# 3. Claude Code's deny rules.
-# A leading / anchors a rule at the repository's root; without it a rule covers
-# only the folder Claude Code is in.
+# 3. Claude Code's deny rules. A leading / anchors a rule at the repository's
+#    root; without it a rule covers only the folder Claude Code is in.
 for rule in 'Read(/**/data/**)' 'Read(/**/output/**)' 'Edit(/**/data/**)' 'Edit(/**/output/**)' 'Edit(/engine/**)' \
-            'Read(/**/.Renviron)' 'Read(/**/.env)' 'Read(/**/.env.*)' 'Read(/**/*.pem)' 'Read(/**/*.key)'; do
+            'Read(/**/.Renviron)' 'Read(/**/.env)' 'Read(/**/.env.*)' 'Read(/**/*.pem)' 'Read(/**/*.key)' \
+            'Read(/**/*.p12)' 'Read(/**/*.pfx)'; do
   python3 - "$rule" <<'PY' || fail ".claude/settings.json does not deny $rule"
 import json, sys
 deny = json.load(open(".claude/settings.json")).get("permissions", {}).get("deny", [])
