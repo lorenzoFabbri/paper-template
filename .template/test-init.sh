@@ -147,7 +147,7 @@ fi
 grep -q 'removed .*\.github/ \.template/' "$WORK/fresh.log" || fail "the summary leaves out .github/ or .template/"
 # A paper at its repository's root owns that repository, so it keeps every
 # file a repository needs, the engine's gitlink and .gitmodules included.
-want=$(printf '%s\n' .gitignore .gitmodules CLAUDE.md LICENSE Makefile README.md checklists/.gitkeep \
+want=$(printf '%s\n' .gitignore .gitmodules CLAUDE.md Makefile README.md checklists/.gitkeep \
            engine figures/.gitkeep main.md paper.yml references.bib tables/.gitkeep | LC_ALL=C sort)
 got=$(git -C "$t" ls-files | LC_ALL=C sort)
 [[ "$got" == "$want" ]] || { fail "the paper does not hold exactly the files of a paper"; diff <(echo "$want") <(echo "$got") | sed 's/^/    /' >&2; }

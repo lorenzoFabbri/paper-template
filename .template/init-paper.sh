@@ -640,6 +640,11 @@ else
     # Left behind, it would fail on the paper's first push. A paper that wants
     # CI wants a different one.
     rm -rf "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
+
+    # LICENSE dedicates the template's scaffolding to the public domain. Left
+    # in a paper, it would read as the licence of the paper's own text, which
+    # is its authors' to choose.
+    rm -f "$ROOT/LICENSE"
 fi
 
 # Last, and never anything under engine/: deleting a file the engine tracks
@@ -662,7 +667,7 @@ else
         echo "  wrote    README.md"
         echo "  wrote    CLAUDE.md, about writing this paper"
     fi
-    echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
+    echo "  removed  .claude/ CHANGELOG.md .github/ .template/ LICENSE"
     echo "  wrote    Makefile, which includes the engine's document.mk"
     if [[ $study -eq 1 ]]; then
         echo "  removed  README.md CLAUDE.md LICENSE .gitignore, which the study keeps once at its root"

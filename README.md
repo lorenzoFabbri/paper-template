@@ -14,7 +14,7 @@ make init
 
 `--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target then stops with a message saying so, and `git submodule update --init` fixes it.
 
-`make init` first asks whether to lay out a paper or a study; answer `paper`, the default. It then asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
+`make init` first asks whether to lay out a paper or a study; answer `paper`, the default. It then asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template, along with `LICENSE`. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
 
 ## Start a study
 
@@ -221,11 +221,11 @@ references.bib     empty until `make bib`, or maintained by hand
 figures/ tables/ checklists/   empty; drop your files in
 build/             outputs, untracked
 engine/            the machinery, as a pinned submodule
-LICENSE            CC0, for the scaffolding only
+LICENSE            CC0, for the scaffolding only; init removes it
 ```
 
 ## Licence
 
-The scaffolding — `main.md`, `paper.yml`, the `Makefile`, `.template/` — is CC0: public domain, no attribution, yours to relicense or delete. See `LICENSE`. What you write with it was never covered by anything. `engine/` is a separate repository under its own licence; see `engine/LICENSE`.
+The scaffolding — `main.md`, `paper.yml`, the `Makefile`, `.template/` — is CC0: public domain, no attribution, yours to relicense or delete. See `LICENSE`, which init removes, so that a paper or a study carries no licence until its authors choose one. What you write with it was never covered by anything. `engine/` is a separate repository under its own licence; see `engine/LICENSE`.
 
 This template was built with [Claude Code](https://claude.com/claude-code), which wrote much of it under review. That applies to the tool, not to anything you write with it: nothing in a built manuscript, a PDF or a submission bundle records how the tool was made, and `make init` replaces this file with one about your paper.
