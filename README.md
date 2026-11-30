@@ -124,7 +124,7 @@ make pdf        # build/main.pdf, double-spaced and line-numbered for review
 make bib        # refresh references.bib from your Zotero collection
 make submit     # a journal-ready bundle for the journal in paper.yml
 make check      # build the engine's test papers, compare each with its recorded rendering and check it against its source
-make lint       # yamllint over paper.yml; before init, also the CI workflow and shellcheck over .template/
+make lint       # yamllint over paper.yml; before init, also yamllint over both CI workflows, shellcheck over the scripts in .template/ and a JSON check of the study's Claude Code settings
 make clean      # remove build/
 ```
 

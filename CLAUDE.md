@@ -37,7 +37,7 @@ git add engine && git commit -m "Engine $(git -C engine describe --tags)"
 ## Before committing
 
 ```sh
-make lint    # shellcheck over the scripts in .template/, yamllint over paper.yml and the workflow
+make lint    # shellcheck over the scripts in .template/, yamllint over paper.yml and both workflows, and a JSON check of .template/study/claude-settings.json
 make check   # build the engine's test papers and check them against their sources
 make test-init   # run init on throwaway clones of the working tree, when init or the files it reads changed
 ```
