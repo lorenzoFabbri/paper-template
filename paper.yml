@@ -55,6 +55,12 @@ build:
   # references.bib by hand.
   zotero-collection: ""
 
+  # The analysis's exported JSON, relative to this file; [key]{.result digits=N} reads it.
+  # results-file: ../results/results.json
+
+  # Thousands separator for those numbers, as R's big.mark; none when unset.
+  # results-big-mark: ","
+
   # Limits for the journal above, copied from its author instructions when you
   # choose it. `make submit` checks the manuscript against them and refuses to
   # package a paper that exceeds one. Leave a limit empty to skip that check.

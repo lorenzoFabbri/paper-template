@@ -22,7 +22,7 @@ A study repository holds several documents, one folder each (`protocol/`, `analy
 
 ```sh
 git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
-git -C engine checkout v3.3.0
+git -C engine checkout v3.4.0
 git add .gitmodules engine && git commit -m "Add manuscript-engine"
 ```
 
@@ -39,11 +39,13 @@ Init sees that `manuscript/` is a subdirectory of an existing repository and act
 
 Every target then runs from the study's root as `make -C manuscript <target>`, or as plain `make <target>` inside the folder. The commands that move the engine to a newer release, under "The engine" below, are run from the study's root and move every document at once.
 
+Engine 3.4.0 is the first release that serves this layout directly. Its own suite, which `make check` runs, builds a protocol and a manuscript from an engine one level up and fails any build that reads or writes outside its own folder other than reading the engine, so every engine release is tested in the layout above. And each document can fill the numbers it reports from the file the study's analysis exports, declared in its `paper.yml` as `build.results-file`, usually `../results/results.json` beside the documents; "Numbers from the analysis" below says how.
+
 ## Write
 
 Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.
 
-Metadata lives in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, citation style, Zotero collection. Change the title there and every output follows.
+Metadata and settings live in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, citation style, Zotero collection, and the results file reported numbers are read from. Change the title there and every output follows.
 
 `main.md` starts as an empty abstract block, the section headings and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
 
@@ -56,10 +58,23 @@ Metadata lives in `paper.yml` and nowhere else: title, authors, affiliations, OR
 | a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div — any instrument |
 | a Word paragraph style | `::: {.style-abstract}` |
 | a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}` — highlighted in every output, never mistakable for prose |
+| a number from the analysis | `[primary.rr]{.result digits=2}` — the value the results file holds under `primary.rr`, rounded to two decimal places |
 
 Figures are files you drop in `figures/` and reference by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Neither is authored inline, and both directories start empty.
 
 Numbering is automatic and consistent across both documents: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
+
+### Numbers from the analysis
+
+A number the analysis produced is written as a pointer into the file the analysis exports, never typed: `[primary.rr]{.result digits=2}` prints the value that file holds under `primary.rr`, rounded to two decimal places. The file is one JSON object of unrounded numbers, and a key is a dotted path into nested objects, so `primary.rr` reads `{"primary": {"rr": 0.87136}}`. `paper.yml` names the file, relative to the folder `paper.yml` is in:
+
+```yaml
+build:
+  results-file: ../results/results.json
+  results-big-mark: ","      # optional; without it, no thousands separator
+```
+
+Rounding is the one R's `formatC(x, format = "f", digits = d)` and `sprintf` use, so a table the analysis formats with either prints the same digits as the text. A negative value carries the minus sign, U+2212, rather than a hyphen. In the DOCX the number is ordinary text, so a correction made there changes nothing in the source; it belongs in the analysis. How to write the file from R, and the rounding rule in full, are in `engine/README.md` under "Numbers from the analysis".
 
 ## Build
 
@@ -73,7 +88,9 @@ make lint       # yamllint over paper.yml; before init, also the CI workflow and
 make clean      # remove build/
 ```
 
-Everything in `build/` is reproducible from `main.md` and `paper.yml`, so none of it is tracked.
+Everything in `build/` is reproducible from `main.md`, `paper.yml` and the files they name, the results file among them, so none of it is tracked.
+
+Every build stops rather than print a number it cannot trace: when a result span's key resolves to nothing in the results file, when its `digits` is missing or is not a whole number from 0 to 99, when the value is not a number, when the results file cannot be read or is not a JSON object, and when `main.md` holds result spans but `paper.yml` names no results file. Every problem is reported before the build stops, each with its line in `main.md` when that line can be found. A document that names a results file but holds no result span builds whether or not the file exists yet, so a protocol can carry the setting before the analysis has run.
 
 ## Citations
 

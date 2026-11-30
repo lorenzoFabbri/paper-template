@@ -282,6 +282,12 @@ build:
   typst-theme: "default"
   zotero-collection: $(yq_quote "$collection")
 
+  # The analysis's exported JSON, relative to this file; [key]{.result digits=N} reads it.
+  # results-file: ../results/results.json
+
+  # Thousands separator for those numbers, as R's big.mark; none when unset.
+  # results-big-mark: ","
+
   # Limits for the journal above, copied from its author instructions when you
   # choose it. \`make submit\` checks the manuscript against them and refuses to
   # package a paper that exceeds one. Omit a limit to leave it unchecked.
@@ -329,13 +335,15 @@ print_readme() {
 
 Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.
 
-Metadata — title, authors, affiliations, target journal, citation style — lives in `paper.yml`, and nowhere else.
+Metadata and settings (title, authors, affiliations, target journal, citation style, and the results file reported numbers are read from) live in `paper.yml`, and nowhere else.
 
 MARKDOWN
     printf '%s\n' "$syntax_table"
     cat <<'MARKDOWN'
 
 Figures go in `figures/` and are referenced by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
+
+A number the analysis produced is written as a pointer, never typed: `[primary.rr]{.result digits=2}` prints the value the results file holds under `primary.rr`, rounded to two decimal places as R's `formatC(format = "f")` and `sprintf` round it. The file is one JSON object of unrounded numbers that the analysis exports, and a key is a dotted path into it. `paper.yml` names it as `build.results-file`, relative to the folder `paper.yml` is in, and `build.results-big-mark` optionally sets a thousands separator; both are there, commented out. `engine/README.md`, under "Numbers from the analysis", says how to write the file from R.
 
 ## Building
 
@@ -350,6 +358,8 @@ make clean      # remove build/
 ```
 
 Outputs land in `build/`, which is not tracked.
+
+Every build stops rather than print a number it cannot trace: when a result span's key resolves to nothing in the results file, when its `digits` is missing or is not a whole number from 0 to 99, when the value is not a number, when the results file cannot be read or is not a JSON object, and when `main.md` holds result spans but `paper.yml` names no results file. Each problem is reported with its line in `main.md` when that line can be found. A document that names a results file but holds no result span builds whether or not the file exists yet.
 MARKDOWN
     # The backticks in these strings are Markdown, printed as they stand.
     # shellcheck disable=SC2016
@@ -434,8 +444,8 @@ print_claude_md() {
     printf '# Writing this paper\n\n%s\n\n' "$claude_what"
     cat <<'MARKDOWN'
 - Prose is in `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
-- The authoring syntax (citations, figures, tables, the supplement boundary, checklist anchors, Word styles, notes to co-authors) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
-- `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
+- The authoring syntax (citations, figures, tables, the supplement boundary, checklist anchors, Word styles, notes to co-authors, numbers read from the analysis's results file) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
+- `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection, results file and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
 MARKDOWN
     # shellcheck disable=SC2016
     printf '%s Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.\n' "$claude_engine"

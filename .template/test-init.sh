@@ -338,6 +338,33 @@ git clone -q --no-recurse-submodules "$s" "$c" && local_engine "$c"
 check "make -C manuscript docx fails in a co-author's clone" make -C "$c/manuscript" docx
 check "make -C protocol pdf fails in a co-author's clone" make -C "$c/protocol" pdf
 
+# The settings init writes commented out must work once uncommented, with the
+# results beside the documents as the comment's own example path puts them.
+start "a document fills its numbers from the study's results file"
+m="$c/manuscript"
+mkdir -p "$c/results"
+printf '{"primary": {"rr": 0.87136, "n": 1234567}}\n' > "$c/results/results.json"
+sed -e 's|^  # results-file: |  results-file: |' -e 's|^  # results-big-mark: |  results-big-mark: |' \
+    "$m/paper.yml" > "$WORK/results.yml" && cat "$WORK/results.yml" > "$m/paper.yml"
+grep -qx '  results-file: \.\./results/results\.json' "$m/paper.yml" \
+    || fail "the paper.yml init writes has no commented-out results-file to uncomment"
+grep -qx '  results-big-mark: ","' "$m/paper.yml" \
+    || fail "the paper.yml init writes has no commented-out results-big-mark to uncomment"
+awk '/\{#sec:supp\}/ { print "The risk ratio was [primary.rr]{.result digits=2} among [primary.n]{.result digits=0} people.\n" } { print }' \
+    "$m/main.md" > "$WORK/results.md" && cat "$WORK/results.md" > "$m/main.md"
+if make -C "$m" docx >"$WORK/results.log" 2>&1; then
+    unzip -p "$m/build/main.docx" word/document.xml > "$WORK/results.xml"
+    grep -q 'The risk ratio was 0\.87 among 1,234,567 people' "$WORK/results.xml" \
+        || fail "main.docx does not carry the filled numbers"
+else
+    fail "make docx fails with a results file"; sed 's/^/    /' "$WORK/results.log" >&2
+fi
+printf '\n[primary.hr]{.result digits=2}\n' >> "$m/main.md"
+if make -C "$m" docx >"$WORK/results-missing.log" 2>&1; then
+    fail "make docx builds with a key the results file does not hold"
+fi
+grep -q 'primary.hr resolves to nothing' "$WORK/results-missing.log" || fail "the build does not name the key it cannot fill"
+
 start "refuses: a study with no engine at its root"
 s="$WORK/study-noengine"
 make_study "$s" no-engine
