@@ -296,6 +296,11 @@ if [[ "$layout" == study ]]; then
         [[ ! -e "$ROOT/$d" ]] || die "'$d' already exists at the root; name another folder, or move it away."
         [[ "$(printf '%s\n' "${docs[@]}" | grep -cxF "$d")" -eq 1 ]] || die "'$d' is named twice."
     done
+    # The study's own folders and files are new too, and undoing a failed
+    # layout deletes them, so none may hold anything of the author's yet.
+    for p in analysis results tests AI-USE.md .github/workflows/build.yml; do
+        [[ ! -e "$ROOT/$p" ]] || die "$p already exists at the root, where a study keeps its own."
+    done
 fi
 
 title=$(ask "Title" "Untitled manuscript")
@@ -611,8 +616,15 @@ fi
 
 ##########################  Phase 3 — filesystem  #############################
 
+# The checkout restores every file the template tracks; a study's layout also
+# adds folders and files the template does not track, which phase 1 made sure
+# did not exist, so the command deletes them as well.
+restore_files="git -C $(printf '%q' "$ROOT") checkout HEAD -- ."
+if [[ "$layout" == study ]]; then
+    restore_files="cd $(printf '%q' "$ROOT") && git checkout HEAD -- . && rm -rf -- ${docs[*]} analysis results tests AI-USE.md .github/workflows/build.yml"
+fi
 trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
-      echo "[init]        git -C \"$ROOT\" checkout HEAD -- ." >&2
+      echo "[init]        $restore_files" >&2
       [[ $study -eq 1 ]] && echo "[init]        or, if the template was never committed here, copy it in again." >&2' ERR
 
 if [[ "$layout" == study ]]; then

@@ -491,6 +491,27 @@ grep -qF 'git clone --recurse-submodules git@github.com:someone/my-paper.git' "$
 [[ -z "$(git -C "$t" config --get branch.main.remote)" ]] || fail "main still tracks a deleted ref"
 grep -q 'needs --force' "$WORK/ownorigin.log" || fail "init does not say the first push needs --force"
 
+# A failure while a study's files are written, here a study file missing from
+# the template, must print a command that leaves the clone as it was, the new
+# untracked folders included.
+start "a failure while laying out a study leaves the template recoverable"
+t="$WORK/damaged"
+fresh_clone "$t"
+git -C "$t" rm -q .template/study/AI-USE.md && git -C "$t" commit -qm 'a damaged template'
+before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref)
+if run_init "$t" "$WORK/damaged.log" $'study\n\nT\nS\nN\ne\no\nA\n\n\n\nvancouver\nc\ny\n'; then
+    fail "init succeeded with a study file missing"
+fi
+restore=$(sed -n '/Restore them with:/{n;s/^\[init\] *//p;}' "$WORK/damaged.log")
+if [[ -z "$restore" ]]; then
+    fail "the failure prints no command to restore the files"; sed 's/^/    /' "$WORK/damaged.log" >&2
+else
+    (eval "$restore") >/dev/null 2>&1 || fail "the printed command does not run"
+fi
+[[ "$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref)" == "$before" ]] || fail "the template's history or refs changed"
+[[ -z "$(git -C "$t" status --porcelain --untracked-files=all)" ]] \
+    || { fail "the printed command leaves the clone changed"; git -C "$t" status --porcelain --untracked-files=all | sed 's/^/    /' >&2; }
+
 ############  A clone without its engine  ##################################
 
 start "every target that needs the engine names it when it is missing"
