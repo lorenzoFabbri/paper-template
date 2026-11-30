@@ -6,6 +6,7 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
 ## Unreleased
 
+- `paper.yml`, the template's and the one init writes, carries a second author and a second affiliation commented out, and the README's new subsection "Authors and affiliations", which init carries into a paper's and a study's README, shows a paper with two of each. Init asks for the first author only, and nothing showed how to add the rest. `make test-init` checks that both READMEs carry the subsection as the template's has it.
 - The README opens with what to install, with one Homebrew line for macOS and the versions the engine is tested with, and follows a paper from start to submission before the sections on studies. Its first line says to run `make init` rather than to fill in a config file, which made init refuse a tree with uncommitted changes.
 - The `CLAUDE.md` init writes for a paper says that a number the analysis produced is a result span read from the results file, never typed, as a study's already did. Both say that `paper.yml` holds the journal's limits, where they said word limits, since `build.limits` also caps the references.
 - The README init writes for a paper or a study no longer says the documents build the same way in five years: the pin fixes the engine, while pandoc, pandoc-crossref and typst are not pinned, and the README now says that `make check` reports when an upgrade of them changes what the engine produces. Its `make check` line says the target builds the engine's test papers, not the paper's own documents.

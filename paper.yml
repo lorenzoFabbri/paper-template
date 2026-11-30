@@ -31,12 +31,20 @@ author:
     correspondence: true
     email: ""
     orcid: ""
+  # A second author: copy, uncomment, and add as many as the paper has.
+  # - name: ""
+  #   institute: [inst1, inst2]
+  #   email: ""
+  #   orcid: ""
 
 # Institute keys: `id`, referenced by authors above, and `name`. The numeric
 # superscript index is assigned in declaration order.
 institute:
   - id: inst1
     name: ""
+  # A second affiliation, for an author who lists it.
+  # - id: inst2
+  #   name: ""
 
 keywords: []
 

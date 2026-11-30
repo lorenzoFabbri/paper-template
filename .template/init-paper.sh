@@ -368,10 +368,18 @@ author:
     correspondence: true
     email: $(yq_quote "$author_email")
     orcid: $(yq_quote "$author_orcid")
+  # A second author: copy, uncomment, and add as many as the paper has.
+  # - name: ""
+  #   institute: [inst1, inst2]
+  #   email: ""
+  #   orcid: ""
 
 institute:
   - id: inst1
     name: $(yq_quote "$institute")
+  # A second affiliation, for an author who lists it.
+  # - id: inst2
+  #   name: ""
 
 keywords: []
 
@@ -491,6 +499,7 @@ git clone --recurse-submodules $origin_url
     readme_figures=$(carry paragraph 'Figures are files you drop in ')
     readme_numbering=$(carry paragraph 'Numbering is automatic')
     readme_numbers=$(carry section '### Numbers from the analysis')
+    readme_authors=$(carry section '### Authors and affiliations')
     readme_stops=$(carry paragraph 'Every build stops rather than print a number')
     readme_revision=$(carry section '## Revision, and the Word problem')
     readme_requirements=$(carry section '## Requirements')
@@ -499,8 +508,8 @@ fi
 # The README sections a paper and a study share, each printed by a function so
 # that both READMEs carry the template README's text.
 print_writing() {
-    printf '%s\n\n%s\n\n%s\n\n### Numbers from the analysis\n\n%s\n' \
-        "$syntax_table" "$readme_figures" "$readme_numbering" "$readme_numbers"
+    printf '%s\n\n%s\n\n%s\n\n### Authors and affiliations\n\n%s\n\n### Numbers from the analysis\n\n%s\n' \
+        "$syntax_table" "$readme_figures" "$readme_numbering" "$readme_authors" "$readme_numbers"
 }
 print_stops() { printf '%s\n' "$readme_stops"; }
 print_revision() { printf '%s\n' "$readme_revision"; }

@@ -147,6 +147,7 @@ template_text() {
 # its own opening paragraphs for a folder per document, so only a paper's
 # carries the README's first two paragraphs under Write as well.
 shared_text=('paragraph:Figures are files you drop in' 'paragraph:Numbering is automatic'
+             'section:### Authors and affiliations'
              'section:### Numbers from the analysis' 'paragraph:Every build stops rather than print'
              'section:## Revision, and the Word problem' 'section:## Requirements')
 paper_text=('paragraph:Prose lives in ' 'paragraph:Metadata and settings live in' "${shared_text[@]}")

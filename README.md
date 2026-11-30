@@ -52,6 +52,25 @@ Figures are files you drop in `figures/` and reference by path. A table is a fil
 
 Numbering is automatic and consistent across the main document and the supplement: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
 
+### Authors and affiliations
+
+Every author is an entry under `author:` in `paper.yml`, and every affiliation an entry under `institute:` with an `id` that authors list under their own `institute:`. Affiliations are numbered in the order of the `institute:` block, and `correspondence: true` and `equal_contributor: true` mark the corresponding and the shared authors. Init writes the first author and affiliation from its answers, with a second of each commented out to copy:
+
+```yaml
+author:
+  - name: "First Author"
+    institute: [inst1]
+    correspondence: true
+    email: "first.author@example.org"
+  - name: "Second Author"
+    institute: [inst1, inst2]
+institute:
+  - id: inst1
+    name: "First affiliation"
+  - id: inst2
+    name: "Second affiliation"
+```
+
 ### Numbers from the analysis
 
 A number the analysis produced is written as a pointer into the file the analysis exports, never typed: `[primary.rr]{.result digits=2}` prints the value that file holds under `primary.rr`, rounded to two decimal places. The file is one JSON object of unrounded numbers, and a key is a dotted path into nested objects, so `primary.rr` reads `{"primary": {"rr": 0.87136}}`. `paper.yml` names the file, relative to the folder `paper.yml` is in:
