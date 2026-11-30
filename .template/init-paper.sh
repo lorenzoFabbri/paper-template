@@ -419,6 +419,33 @@ else
     new_paper_yml=$(print_paper_yml "$journal")
 fi
 
+# carry paragraph <opening words> prints the template README's paragraph that
+# begins with those words. carry section <heading> prints the body of the
+# section under that heading: every line up to the next heading of the same or
+# a higher level, not counting a # inside a code block, with blank lines
+# trimmed from both ends. Either refuses when the README holds no such text.
+carry() {
+    local out=""
+    case "$1" in
+        paragraph)
+            out=$(awk -v p="$2" 'index($0, p) == 1 { print; exit }' "$ROOT/README.md") ;;
+        section)
+            out=$(awk -v h="$2" '
+                BEGIN { level = index(h, " ") - 1 }
+                !on { if ($0 == h) on = 1; next }
+                /^```/ { fence = !fence }
+                !fence && /^#+ / && index($0, " ") - 1 <= level { exit }
+                { line[++n] = $0 }
+                END {
+                    first = 1; while (first <= n && line[first] == "") first++
+                    last = n; while (last >= first && line[last] == "") last--
+                    for (i = first; i <= last; i++) print line[i]
+                }' "$ROOT/README.md") ;;
+    esac
+    [[ -n "$out" ]] || die "README.md holds no $1 '$2' to carry into the new README."
+    printf '%s\n' "$out"
+}
+
 if [[ $study -eq 1 ]]; then
     # A study document keeps no README, so the closing message links the
     # syntax table's one home, the template's README, at the release this copy
@@ -448,53 +475,38 @@ git clone --recurse-submodules $origin_url
         clone_block="This paper has no remote yet. Once it has one, co-authors clone it with \`git clone --recurse-submodules\`, giving that URL."
     fi
 
-    # The authoring syntax has one home, the table in the template's README,
-    # and is carried from there into the paper's: the rows from the
-    # `| To write |` header to the first line that is not a table row.
+    # The README sections a paper and a study share have one home, the
+    # template's README, and are carried from there into the README init
+    # writes. The syntax table is the rows from the `| To write |` header to
+    # the first line that is not a table row. Each paragraph in the README is
+    # one line, so a paragraph is taken by its opening words and a section by
+    # its heading.
     syntax_table=$(awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$ROOT/README.md")
-    [[ -n "$syntax_table" ]] || die "README.md holds no '| To write | Use |' table to carry into the paper's README."
+    [[ -n "$syntax_table" ]] || die "README.md holds no '| To write | Use |' table to carry into the new README."
+    readme_prose=$(carry paragraph 'Prose lives in ')
+    readme_settings=$(carry paragraph 'Metadata and settings live in ')
+    readme_figures=$(carry paragraph 'Figures are files you drop in ')
+    readme_numbering=$(carry paragraph 'Numbering is automatic')
+    readme_numbers=$(carry section '### Numbers from the analysis')
+    readme_stops=$(carry paragraph 'Every build stops rather than print a number')
+    readme_revision=$(carry section '## Revision, and the Word problem')
+    readme_requirements=$(carry section '## Requirements')
 fi
 
 # The README sections a paper and a study share, each printed by a function so
-# that both READMEs carry one text. The syntax table is the template README's.
+# that both READMEs carry the template README's text.
 print_writing() {
-    printf '%s\n' "$syntax_table"
-    cat <<'MARKDOWN'
-
-Figures go in `figures/` and are referenced by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
-
-A number the analysis produced is written as a pointer, never typed: `[primary.rr]{.result digits=2}` prints the value the results file holds under `primary.rr`, rounded to two decimal places as R's `formatC(format = "f")` and `sprintf` round it. The file is one JSON object of unrounded numbers that the analysis exports, and a key is a dotted path into it. `paper.yml` names it as `build.results-file`, relative to the folder `paper.yml` is in, and `build.results-big-mark` optionally sets a thousands separator; both are there, commented out. `engine/README.md`, under "Numbers from the analysis", says how to write the file from R.
-MARKDOWN
+    printf '%s\n\n%s\n\n%s\n\n### Numbers from the analysis\n\n%s\n' \
+        "$syntax_table" "$readme_figures" "$readme_numbering" "$readme_numbers"
 }
-print_stops() {
-    cat <<'MARKDOWN'
-Every build stops rather than print a number it cannot trace: when a result span's key resolves to nothing in the results file, when its `digits` is missing or is not a whole number from 0 to 99, when the value is not a number, when the results file cannot be read or is not a JSON object, and when `main.md` holds result spans but `paper.yml` names no results file. Each problem is reported with its line in `main.md` when that line can be found. A document that names a results file but holds no result span builds whether or not the file exists yet.
-MARKDOWN
-}
-print_revision() {
-    cat <<'MARKDOWN'
-`make docx-live` builds a DOCX whose citations are real Zotero fields rather than formatted text, so co-authors can add and refresh references in Word. It needs Zotero running with Better BibTeX. Before the first Refresh, install the engine's copy of the citation style in Zotero once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names. Without it, Zotero downloads a style of the same id from zotero.org on the first Refresh, without asking, and opening the document preferences first does not prevent that.
-MARKDOWN
-}
-print_requirements() {
-    cat <<'MARKDOWN'
-pandoc, pandoc-crossref, [yq](https://github.com/mikefarah/yq) (mikefarah's, v4; Debian and Ubuntu ship a different program under that name), typst for `make pdf`, pdftotext from poppler, unzip, curl and python3. Nothing needs installing with pip. `make lint` uses uvx, which fetches its linters from PyPI. `make docx-live` and `make bib` need Zotero with Better BibTeX.
-MARKDOWN
-}
+print_stops() { printf '%s\n' "$readme_stops"; }
+print_revision() { printf '%s\n' "$readme_revision"; }
+print_requirements() { printf '%s\n' "$readme_requirements"; }
 
 # The title is printed, not interpolated: an unquoted heredoc would execute a
 # backtick and substitute a $ in someone's title.
 print_readme() {
-    printf '# %s\n' "$title"
-    cat <<'MARKDOWN'
-
-## Writing
-
-Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.
-
-Metadata and settings (title, authors, affiliations, target journal, citation style, and the results file reported numbers are read from) live in `paper.yml`, and nowhere else.
-
-MARKDOWN
+    printf '# %s\n\n## Writing\n\n%s\n\n%s\n\n' "$title" "$readme_prose" "$readme_settings"
     print_writing
     cat <<'MARKDOWN'
 

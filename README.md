@@ -84,7 +84,7 @@ Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is suppleme
 
 Metadata and settings live in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, reporting checklists, citation style, Zotero collection, and the results file reported numbers are read from. Change the title there and every output follows.
 
-`main.md` starts as an empty abstract block, the section headings, a References heading over the empty div the reference list fills, and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
+`main.md` starts as an empty abstract block, the section headings, a References heading over the empty div the reference list fills, and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives. `make init` copies it into the README it writes for your paper, together with the two paragraphs before this one, the paragraphs on figures and numbering and the "Numbers from the analysis" subsection below the table, the paragraph under Build on numbers a build cannot trace, and the sections on revision and requirements:
 
 | To write | Use |
 |---|---|
@@ -102,7 +102,7 @@ Metadata and settings live in `paper.yml` and nowhere else: title, authors, affi
 
 Figures are files you drop in `figures/` and reference by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Neither is authored inline, and both directories start empty.
 
-Numbering is automatic and consistent across both documents: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
+Numbering is automatic and consistent across the main document and the supplement: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
 
 ### Numbers from the analysis
 
@@ -149,7 +149,7 @@ Once reviews come back, the document usually stops being Markdown and becomes a 
 
 `make docx-live` builds for that handoff. Its citations are Zotero field codes rather than formatted text, so anyone with Zotero and the Word plugin can insert, refresh and restyle references inside the document. It needs Zotero running with Better BibTeX, and it is the one build that is not reproducible offline.
 
-Before the first Refresh, install the engine's copy of the paper's citation style in Zotero, once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names, `engine/styles/vancouver.csl` for the default; every later document in that style then refreshes directly. The live DOCX names its style by the id that file declares, and a Zotero with no installed style of that id downloads one from zotero.org on the first Refresh, without asking, which may be a different revision from the one `make docx` used. Opening the document preferences in Word first does not prevent the download, because Zotero checks the style before it shows them. Until the first Refresh, each citation shows as `<Do Zotero Refresh: …>`, the placeholder the Refresh replaces; `engine/README.md`, under "Live citations in Word", has the details.
+Before the first Refresh, install the engine's copy of the document's citation style in Zotero, once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names, `engine/styles/vancouver.csl` for the default; every later document in that style then refreshes directly. The live DOCX names its style by the id that file declares, and a Zotero with no installed style of that id downloads one from zotero.org on the first Refresh, without asking, which may be a different revision from the one `make docx` used. Opening the document preferences in Word first does not prevent the download, because Zotero checks the style before it shows them. Until the first Refresh, each citation shows as `<Do Zotero Refresh: …>`, the placeholder the Refresh replaces; `engine/README.md`, under "Live citations in Word", has the details.
 
 A bracketed `[@key]` becomes a field. Under an author-date style, an in-text `@key` becomes the author's name followed by a field; under a numeric style `make docx-live` stops on it, as `make docx` and `make pdf` do, and the name is written by hand before a bracketed citation. A key that is not in your library fails the build rather than passing quietly, because a citation that looks finished and cannot be refreshed is worse than no build at all.
 

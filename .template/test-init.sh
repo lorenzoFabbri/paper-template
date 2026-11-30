@@ -134,6 +134,38 @@ engine_makefile() {
 [[ "$(engine_makefile engine | wc -l)" -eq 5 ]] \
     || { echo "[test-init] the engine's document.mk documents no five-line Makefile" >&2; exit 1; }
 
+# The text of the template's README that init carries into the README it
+# writes: template_text paragraph <opening words> is the paragraph that begins
+# with them, template_text section <heading> the lines under the heading up to
+# the next heading, without leading or trailing blank lines.
+template_text() {
+    case "$1" in
+        paragraph) awk -v p="$2" 'index($0, p) == 1 { print; exit }' "$SRC/README.md" ;;
+        section) awk -v h="$2" 'f && /^#+ / { exit } f && (n || NF) { n++; print } $0 == h { f = 1 }' "$SRC/README.md" ;;
+    esac
+}
+# Carried into a paper's README and a study's alike. A study's README words
+# its own opening paragraphs for a folder per document, so only a paper's
+# carries the README's first two paragraphs under Write as well.
+shared_text=('paragraph:Figures are files you drop in' 'paragraph:Numbering is automatic'
+             'section:### Numbers from the analysis' 'paragraph:Every build stops rather than print'
+             'section:## Revision, and the Word problem' 'section:## Requirements')
+paper_text=('paragraph:Prose lives in ' 'paragraph:Metadata and settings live in' "${shared_text[@]}")
+# carries_text <readme> <whose> <kind:words>...: the README holds each text
+# exactly as the template's README has it.
+carries_text() {
+    local readme="$1" whose="$2" body want spec; shift 2
+    body=$(cat "$readme")
+    for spec in "$@"; do
+        want=$(template_text "${spec%%:*}" "${spec#*:}")
+        if [[ -z "$want" ]]; then
+            fail "the template's README has no ${spec%%:*} '${spec#*:}'"
+        elif [[ "$body" != *"$want"* ]]; then
+            fail "$whose README does not carry the template README's ${spec%%:*} '${spec#*:}' as it stands"
+        fi
+    done
+}
+
 run_init() {
     local d="$1" log="$2" input="$3" shim="${4:-$WORK/shims/nomktemp}"
     (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
@@ -178,6 +210,7 @@ want=$(printf '%s\n' .gitignore .gitmodules CLAUDE.md Makefile README.md checkli
            engine figures/.gitkeep main.md paper.yml references.bib tables/.gitkeep | LC_ALL=C sort)
 got=$(git -C "$t" ls-files | LC_ALL=C sort)
 [[ "$got" == "$want" ]] || { fail "the paper does not hold exactly the files of a paper"; diff <(echo "$want") <(echo "$got") | sed 's/^/    /' >&2; }
+carries_text "$t/README.md" "the paper's" "${paper_text[@]}"
 grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
 grep -q 'split into its own document' "$t/README.md" && fail "the paper's README says the PDF splits the supplement"
 grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
@@ -317,12 +350,13 @@ check "make -C manuscript check did not run the engine's suite" suite_ran "$L/ma
 
 ############  The syntax table comes from the template's README  ############
 
-start "the paper's README carries the template README's syntax table"
+start "the paper's README carries the template README's syntax table and paragraphs"
 t="$WORK/table"
 fresh_clone "$t"
-awk '/^\| a Word paragraph style \|/ { print "| a row only this test writes | x |" } { print }' \
+awk '/^\| a Word paragraph style \|/ { print "| a row only this test writes | x |" }
+     /^Every build stops rather than print/ { $0 = $0 " A sentence only this test writes." } { print }' \
     "$t/README.md" > "$WORK/table.readme" && cat "$WORK/table.readme" > "$t/README.md"
-git -C "$t" commit -qam 'a row in the syntax table'
+git -C "$t" commit -qam 'a row in the syntax table, a sentence in a paragraph'
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.want"
 before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)
 if ! run_init "$t" "$WORK/table.log" "${answers}n"; then
@@ -338,6 +372,8 @@ grep -q 'repoint origin' "$WORK/table.log" || fail "declining does not say origi
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.got"
 grep -q '^| a row only this test writes |' "$WORK/table.got" || fail "a row added to the template's table is missing"
 cmp -s "$WORK/table.want" "$WORK/table.got" || fail "the paper's table differs from the template's"
+grep -qF 'A sentence only this test writes.' "$t/README.md" \
+    || fail "a sentence added to a paragraph of the template's README is missing"
 
 ############  A tag of the author's own is refused  #########################
 
@@ -843,6 +879,7 @@ grep -q '{{' "$t/README.md" "$t/CLAUDE.md" && fail "a placeholder survives in th
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$SRC/README.md" > "$WORK/whole.want"
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/whole.got"
 cmp -s "$WORK/whole.want" "$WORK/whole.got" || fail "the study's README does not carry the template's syntax table"
+carries_text "$t/README.md" "the study's" "${shared_text[@]}"
 [[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
 [[ "$(git -C "$t" for-each-ref --format='%(refname)' refs)" == refs/heads/main ]] || fail "refs besides main survive"
 [[ -z "$(git -C "$t" remote)" ]] || fail "the template's origin survives"
