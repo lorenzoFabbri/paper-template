@@ -376,6 +376,10 @@ refused "a layout that is neither paper nor study" 'answer paper or study' \
     $'thesis\n'"${doc_answers}y" true
 refused "a document named after a folder the study keeps" "'engine' is a folder the study's root keeps" \
     $'study\nprotocol engine\n'"${doc_answers}y" true
+refused "a document named after a target of the study's Makefile" "'help' is a target of the study's Makefile" \
+    $'study\nprotocol help\n'"${doc_answers}y" true
+refused "a document named after a folder that exists" "'protocol' already exists at the root" \
+    $'study\nprotocol\n'"${doc_answers}y" bash -c 'mkdir protocol && touch protocol/notes.txt'
 refused "a document name make cannot list" "'My' is not a document folder name" \
     $'study\nMy Doc\n'"${doc_answers}y" true
 refused "a document named twice" "'protocol' is named twice" \

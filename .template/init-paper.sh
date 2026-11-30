@@ -281,14 +281,19 @@ if [[ "$layout" == study ]]; then
     read -r -a docs <<< "$(ask "Documents, one folder each" "protocol analysis-plan manuscript")"
     [[ ${#docs[@]} -gt 0 ]] || die "a study needs at least one document."
     for d in "${docs[@]}"; do
-        # A name make can list (study.mk splits the folders on whitespace) and
-        # none the study's root already uses for something else.
+        # A name make can list (study.mk splits the folders on whitespace),
+        # none the study's root already uses for a folder, and none that is a
+        # target of the study's Makefile, since study.mk makes each document
+        # folder a target of its own.
         [[ "$d" =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
             || die "'$d' is not a document folder name: lower-case letters, digits, - and _ only."
         case "$d" in
             engine|analysis|results|tests|figures|tables|checklists|build|data|output)
                 die "'$d' is a folder the study's root keeps for something else." ;;
+            help|docs|check|check-repository|lint|clean)
+                die "'$d' is a target of the study's Makefile, so it cannot also name a document." ;;
         esac
+        [[ ! -e "$ROOT/$d" ]] || die "'$d' already exists at the root; name another folder, or move it away."
         [[ "$(printf '%s\n' "${docs[@]}" | grep -cxF "$d")" -eq 1 ]] || die "'$d' is named twice."
     done
 fi
