@@ -94,6 +94,19 @@ run_init() {
     (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
 }
 
+############  The README names the engine the template pins  ###############
+
+# A study adds its engine by the README's commands, so the tag they check out
+# must be the release this template is tested against.
+start "the README checks out the engine release the template pins"
+pin=$(git -C "$SRC" ls-files --stage engine | awk '{ print $2 }')
+named=$(sed -n 's/^git -C engine checkout \(v[0-9][0-9.]*\)$/\1/p' "$SRC/README.md")
+if [[ -z "$named" ]]; then
+    fail "the README has no 'git -C engine checkout <tag>' line"
+elif [[ "$(git -C "$SRC/engine" rev-parse -q --verify "refs/tags/$named^{commit}")" != "$pin" ]]; then
+    fail "the README checks out $named, but the template pins $pin"
+fi
+
 ############  A fresh clone, history replaced  ##############################
 
 start "fresh clone, history replaced"

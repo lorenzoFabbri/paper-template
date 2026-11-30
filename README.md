@@ -22,7 +22,7 @@ A study repository holds several documents, one folder each (`protocol/`, `analy
 
 ```sh
 git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
-git -C engine checkout v3.4.0
+git -C engine checkout v3.5.0
 git add .gitmodules engine && git commit -m "Add manuscript-engine"
 ```
 
