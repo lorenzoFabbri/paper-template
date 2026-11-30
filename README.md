@@ -76,7 +76,7 @@ Because init writes nothing at the study's root, the root has to provide three f
 
 Every target then runs from the study's root as `make -C manuscript <target>`, or as plain `make <target>` inside the folder. The commands that move the engine to a newer release, under "The engine" below, are run from the study's root and move every document at once.
 
-Engine 3.4.0 is the first release that serves this layout directly. Its own suite, which `make check` runs, builds a protocol and a manuscript from an engine one level up and fails any build that reads or writes outside its own folder other than reading the engine, so every engine release is tested in the layout above. And each document can fill the numbers it reports from the file the study's analysis exports, declared in its `paper.yml` as `build.results-file`, usually `../results/results.json` beside the documents; "Numbers from the analysis" below says how.
+The engine's own suite, which `make check` runs, builds a protocol and a manuscript from an engine one level up and fails any build that reads or writes outside its own folder other than reading the engine, so every engine release is tested in this layout. Each document can fill the numbers it reports from the file the study's analysis exports, declared in its `paper.yml` as `build.results-file`, usually `../results/results.json` beside the documents; "Numbers from the analysis" below says how.
 
 ## Write
 
@@ -95,10 +95,10 @@ Metadata and settings live in `paper.yml` and nowhere else: title, authors, affi
 | a reference to a section | `{#sec:methods}` on its heading, referenced as `@sec:methods`, which prints the heading's title, "Methods", because no heading is numbered |
 | the reference list | an empty `::: {#refs}` div where the list goes; the skeleton has one under `# References {.unnumbered}`, before the supplement boundary. Without a div, the build puts a References heading and the list before the supplement boundary, and `reference-section-title` in `paper.yml` changes the heading's words |
 | the supplement boundary | `# Supplementary Material {#sec:supp}` |
-| a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div — any instrument |
+| a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div; any instrument |
 | a Word paragraph style | `::: {.style-abstract}` |
-| a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}` — highlighted in every output, never mistakable for prose |
-| a number from the analysis | `[primary.rr]{.result digits=2}` — the value the results file holds under `primary.rr`, rounded to two decimal places |
+| a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}`, highlighted in every output so it is never mistaken for prose |
+| a number from the analysis | `[primary.rr]{.result digits=2}`, the value the results file holds under `primary.rr`, rounded to two decimal places |
 
 Figures are files you drop in `figures/` and reference by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Neither is authored inline, and both directories start empty.
 
@@ -179,7 +179,7 @@ build:
     references: ~
 ```
 
-`engine/styles/submission-rules/` holds one file per journal, describing what the journal wants each file **called** and what it requires alongside the manuscript. Each carries a `verified` flag and the URL it was read from; packaging against an unverified profile warns.
+`engine/styles/submission-rules/` holds one file per journal, describing what the journal wants each file called and what it requires alongside the manuscript. Each carries a `verified` flag and the URL it was read from; packaging against an unverified profile warns.
 
 A profile also names the reporting checklists the journal's usual article needs, but which apply depends on the study's design, so `paper.yml` can name them instead, and its list replaces the profile's. `make submit` then says which list it used beside the profile's, and expects each checklist as a file in `checklists/` named after it, such as `checklists/strobe.pdf`:
 
