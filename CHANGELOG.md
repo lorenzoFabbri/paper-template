@@ -4,6 +4,12 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
+## 1.1.1
+
+- In a document folder of a study repository, init writes only the document's own files. The folder keeps `paper.yml`, `main.md`, the `Makefile` with `ENGINE := ../engine`, `references.bib`, and `figures/`, `tables/` and `checklists/`; init deletes the template's `README.md`, `CLAUDE.md`, `LICENSE` and `.gitignore` from it, where 1.1.0 wrote a README with the full syntax table, a `CLAUDE.md`, a licence and an ignore file into every folder, so a study with three documents carried three copies of each. Init still writes nothing at the study's root. Its closing message lists what the root must carry for the documents: an ignore rule for each document's `build/`, a link to the authoring syntax at the template's release, and a `CLAUDE.md` covering the documents. The README's section "Start a document in a study repository" describes the three files.
+- A paper made at its own repository's root is unchanged: it still gets its README, `LICENSE`, short `CLAUDE.md` and `.gitignore`.
+- `make test-init` checks the exact files each study document folder holds after init, the three items of the closing message, and that a document's `build/` stays out of the study's commit; it also checks the exact files of a paper made at its own root.
+
 ## 1.1.0
 
 A document can now live in a folder of a study repository beside the others, sharing one engine, and can fill the numbers it reports from the analysis's exported results.
