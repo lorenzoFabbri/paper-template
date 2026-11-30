@@ -255,6 +255,12 @@ else
     clone_block="This paper has no remote yet. Once it has one, co-authors clone it with \`git clone --recurse-submodules\`, giving that URL."
 fi
 
+# The authoring syntax has one home, the table in the template's README, and
+# is carried from there into the paper's: the rows from the `| To write |`
+# header to the first line that is not a table row.
+syntax_table=$(awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$ROOT/README.md")
+[[ -n "$syntax_table" ]] || die "README.md holds no '| To write | Use |' table to carry into the paper's README."
+
 # The title is printed, not interpolated: an unquoted heredoc would execute a
 # backtick and substitute a $ in someone's title.
 print_readme() {
@@ -267,15 +273,9 @@ Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is suppleme
 
 Metadata — title, authors, affiliations, target journal, citation style — lives in `paper.yml`, and nowhere else.
 
-| To write | Use |
-|---|---|
-| a citation | `[@key]`, `[@one; @two]`, or `@key` in text |
-| a figure | `![Caption.](figures/flow.png){#fig:flow}`, referenced as `@fig:flow` |
-| a table | a `::: {#tbl:baseline}` div holding the caption, referenced as `@tbl:baseline` |
-| the supplement boundary | `# Supplementary Material {#sec:supp}` |
-| a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div — any instrument |
-| a Word paragraph style | `::: {.style-abstract}` |
-| a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}` — highlighted in every output, never mistakable for prose |
+MARKDOWN
+    printf '%s\n' "$syntax_table"
+    cat <<'MARKDOWN'
 
 Figures go in `figures/` and are referenced by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
 

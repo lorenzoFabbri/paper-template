@@ -124,6 +124,22 @@ c="$WORK/coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
 check "a co-author's clone does not build" make -C "$c" docx
 
+############  The syntax table comes from the template's README  ############
+
+start "the paper's README carries the template README's syntax table"
+t="$WORK/table"
+fresh_clone "$t"
+awk '/^\| a Word paragraph style \|/ { print "| a row only this test writes | x |" } { print }' \
+    "$t/README.md" > "$WORK/table.readme" && cat "$WORK/table.readme" > "$t/README.md"
+gitq -C "$t" commit -qam 'a row in the syntax table'
+awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.want"
+if ! run_init "$t" "$WORK/table.log" "${answers}n"; then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/table.log" >&2
+fi
+awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.got"
+grep -q '^| a row only this test writes |' "$WORK/table.got" || fail "a row added to the template's table is missing"
+cmp -s "$WORK/table.want" "$WORK/table.got" || fail "the paper's table differs from the template's"
+
 ############  A tag of the author's own is refused  #########################
 
 start "a tag on a commit no remote holds is refused"

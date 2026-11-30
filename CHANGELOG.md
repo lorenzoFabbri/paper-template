@@ -11,6 +11,7 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 - Init composes every file it writes before it writes any of them, and calls no `mktemp`. It used to rewrite `paper.yml` and the README, then fail on a `mktemp` that could not create its file, leaving a half-initialised tree. A failure while the files are being written now prints the checkout that restores them.
 - The README init writes lists the real requirements: mikefarah's yq v4, pdftotext, unzip and curl, and no PyYAML, which nothing needs. Init's summary names every directory it removes.
 - The README, and the one init writes, now state that only `make docx` builds the supplement as its own document, and explain how to name a table file in `tables/` and that the built documents show only its caption. The README also says that `main.md` starts with an empty abstract block and that figures are numbered in order of appearance. It describes `make check` as comparing each of the engine's test papers with its recorded rendering, and no longer counts the papers, a count that was four while the engine had five.
+- Init copies the authoring-syntax table from the template's README into the paper's, instead of writing a second copy of it that a change to the README would leave behind.
 - `make test-init` runs init on throwaway clones of the working tree and checks what it leaves behind, replacing the manual procedure in `CLAUDE.md`.
 
 ## 1.0.0
