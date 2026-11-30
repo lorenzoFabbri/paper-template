@@ -121,6 +121,8 @@ fi
 # engine considers its superproject distinguishes all three.
 _sup=$(git -C "$engine_dir" rev-parse --show-superproject-working-tree 2>/dev/null || true)
 if [[ -z "$_sup" || "$_sup" != "$_top" ]]; then
+    [[ -n "$_top" ]] || die "$ROOT is not in a git repository, so engine/ cannot be its submodule.
+       Clone the template with git (README.md, 'Start a paper'), then run init again."
     die "$engine_name is not an initialised submodule of $_top. Run 'git submodule update --init' first."
 fi
 
@@ -279,7 +281,6 @@ fi
 if [[ "$layout" == study ]]; then
     # read -a rather than an unquoted expansion, so a name cannot glob.
     read -r -a docs <<< "$(ask "Documents, one folder each" "protocol analysis-plan manuscript")"
-    [[ ${#docs[@]} -gt 0 ]] || die "a study needs at least one document."
     for d in "${docs[@]}"; do
         # A name make can list (study.mk splits the folders on whitespace),
         # none the study's root already uses for a folder, and none that is a
@@ -709,7 +710,7 @@ else
     echo "  removed  .claude/ CHANGELOG.md .github/ .template/ LICENSE"
     echo "  wrote    Makefile, which includes the engine's document.mk"
     if [[ $study -eq 1 ]]; then
-        echo "  removed  README.md CLAUDE.md LICENSE .gitignore, which the study keeps once at its root"
+        echo "  removed  README.md CLAUDE.md .gitignore, which the study keeps once at its root"
         echo "  removed  this folder's .gitmodules and empty engine/"
         echo "  set      ENGINE := $engine_rel in the Makefile"
     fi
@@ -848,10 +849,17 @@ if [[ $study -eq 1 ]]; then
     echo "                nothing under engine/ is ever edited; each target runs from"
     echo "                the root as 'make -C <folder> <target>'"
     echo
+    # make -C and git add take the folder as one argument, quoted for the shell.
+    qrel=$(printf '%q' "$rel")
+    if [[ "$rel" == */* ]]; then
+        echo "  make docs at the study's root builds only the folders directly under it,"
+        echo "  so build this document with 'make -C $qrel <target>'."
+        echo
+    fi
     echo "  Still to do, from $_top:"
-    echo "               git add $rel && git commit"
+    echo "               git add $qrel && git commit"
     echo
-    echo "Next: write $rel/main.md, then 'make -C $rel docx'."
+    echo "Next: write $rel/main.md, then 'make -C $qrel docx'."
 elif [[ "$layout" == study ]]; then
     echo
     echo "Next: write each document's main.md, then 'make docs'."

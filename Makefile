@@ -21,6 +21,7 @@ endif
 .PHONY: init lint-init test-init
 help::
 	@echo "make init       turn this template into your paper (run once, first)"
+	@echo "make test-init  run init on throwaway clones and check what it leaves"
 lint: lint-init
 # The workflows and scripts are linted here, not in `lint`, because init
 # deletes .github/ and .template/.

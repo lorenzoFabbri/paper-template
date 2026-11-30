@@ -731,6 +731,22 @@ if make -C "$m" docx >"$WORK/results-missing.log" 2>&1; then
 fi
 grep -q 'primary.hr resolves to nothing' "$WORK/results-missing.log" || fail "the build does not name the key it cannot fill"
 
+# A folder two levels below the study's root reaches the engine through
+# ../../engine, and is told that the root's make docs does not find it.
+start "a document two folders below the study's root"
+s="$WORK/study-deep"
+make_study "$s"
+mkdir -p "$s/docs"
+copy_template "$s" docs/manuscript
+if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$s/docs/manuscript" init <<< "$study_answers" >"$WORK/study-deep.log" 2>&1); then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/study-deep.log" >&2
+fi
+[[ "$(cat "$s/docs/manuscript/Makefile")" == "$(engine_makefile ../../engine)" ]] \
+    || fail "the Makefile is not the engine's, with ENGINE := ../../engine"
+grep -q "make docs at the study's root builds only the folders directly under it" "$WORK/study-deep.log" \
+    || fail "init does not say the root's make docs leaves this folder out"
+check "make -C docs/manuscript docx fails" make -C "$s/docs/manuscript" docx
+
 start "refuses: a document folder whose engine/ holds files"
 s="$WORK/study-strayengine"
 make_study "$s"
