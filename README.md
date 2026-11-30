@@ -18,11 +18,11 @@ make init
 
 ## Write
 
-Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material and becomes its own document at build time.
+Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.
 
 Metadata lives in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, citation style, Zotero collection. Change the title there and every output follows.
 
-`main.md` starts as section headings and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
+`main.md` starts as an empty abstract block, the section headings and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
 
 | To write | Use |
 |---|---|
@@ -34,7 +34,7 @@ Metadata lives in `paper.yml` and nowhere else: title, authors, affiliations, OR
 | a Word paragraph style | `::: {.style-abstract}` |
 | a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}` — highlighted in every output, never mistakable for prose |
 
-Figures are files you drop in `figures/`. Tables are files you drop in `tables/`, produced by whatever makes your tables. Neither is authored inline, and both directories start empty.
+Figures are files you drop in `figures/` and reference by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Neither is authored inline, and both directories start empty.
 
 Numbering is automatic and consistent across both documents: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
 
@@ -45,7 +45,7 @@ make docx       # build/main.docx and build/supplement.docx
 make pdf        # build/main.pdf, double-spaced and line-numbered for review
 make bib        # refresh references.bib from your Zotero collection
 make submit     # a journal-ready bundle for the journal in paper.yml
-make check      # build the engine's four test papers, checked against their sources
+make check      # build the engine's test papers, compare each with its recorded rendering and check it against its source
 make lint       # yamllint over paper.yml; before init, also the CI workflow and shellcheck over .template/
 make clean      # remove build/
 ```
@@ -86,7 +86,7 @@ Limits are checked before anything is copied, and all violations are reported at
 [packager] ERROR: 63 references cited, limit 50
 ```
 
-The manuscript is measured from the parsed document rather than from the Markdown, so a cross-reference is never counted as a citation, and figures are numbered by where the manuscript uses them rather than by how their filenames sort.
+The manuscript is measured from the parsed document rather than from the Markdown, so a cross-reference is never counted as a citation, and figures are numbered in the order they appear in the manuscript rather than by how their filenames sort.
 
 The limits themselves live in `paper.yml`, under `build.limits`, because a number copied from a publisher's page goes stale and the person who can tell whether it is still right is the one about to submit:
 
@@ -113,7 +113,7 @@ git -C engine describe --tags        # what you moved to
 git add engine && git commit -m "Engine $(git -C engine describe --tags)"
 ```
 
-That follows the engine's `release` branch, which only ever points at a tagged release, so a bump never lands on unreleased work. `engine/CHANGELOG.md` says what changed, and `make check` builds the engine's own four test papers and checks each against its manuscript — which is how you find out whether your output would move.
+That follows the engine's `release` branch, which only ever points at a tagged release, so a bump never lands on unreleased work. `engine/CHANGELOG.md` says what changed, and `make check` builds the engine's own test papers, compares each with its recorded rendering and checks it against its manuscript, which is how you find out whether your output would move.
 
 On the receiving end, a plain `git pull` leaves the old engine checked out and the paper still builds against it, silently. After any pull that moves the pin, run `git submodule update --init --recursive`. A later `git add -A` with a stale engine would quietly commit the pin backwards.
 

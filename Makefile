@@ -126,8 +126,9 @@ submit: engine-present have-yq
 	@python3 "$(PACKAGER)" --paper-root "$(ROOT)" --journal "$(JOURNAL)" \
 		--out "$(BUILD)/submission-$(JOURNAL).zip"
 
-# The engine's own suite: it builds four complete papers with this same driver
-# and checks each against its manuscript. Run it after a pandoc upgrade, or
+# The engine's own suite: it builds its test papers with this same driver,
+# compares each with its recorded rendering and checks it against its
+# manuscript. Run it after a pandoc upgrade, or
 # after moving to a newer engine, to see whether your output would change.
 #
 # Recording the goldens again is `make check-regenerate` in the engine's own

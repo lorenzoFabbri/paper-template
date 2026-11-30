@@ -97,6 +97,8 @@ if ! run_init "$t" "$WORK/fresh.log" "${answers}y"; then
 fi
 grep -q 'removed .*\.github/ \.template/' "$WORK/fresh.log" || fail "the summary leaves out .github/ or .template/"
 grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
+grep -q 'split into its own document' "$t/README.md" && fail "the paper's README says the PDF splits the supplement"
+grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
 for tool in pdftotext unzip curl; do
     grep -q "$tool" "$t/README.md" || fail "the paper's README does not list $tool"
 done

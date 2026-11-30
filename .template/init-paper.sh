@@ -263,7 +263,7 @@ print_readme() {
 
 ## Writing
 
-Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material and is split into its own document at build time.
+Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.
 
 Metadata — title, authors, affiliations, target journal, citation style — lives in `paper.yml`, and nowhere else.
 
@@ -277,7 +277,7 @@ Metadata — title, authors, affiliations, target journal, citation style — li
 | a Word paragraph style | `::: {.style-abstract}` |
 | a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}` — highlighted in every output, never mistakable for prose |
 
-Figures go in `figures/`, tables in `tables/`, produced by whatever makes your tables. Neither is authored inline. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
+Figures go in `figures/` and are referenced by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
 
 ## Building
 
