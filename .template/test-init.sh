@@ -10,8 +10,8 @@
 #
 # The engine comes from the local checkout rather than from GitHub, so the
 # test needs no network except where `make lint` fetches its pinned linters.
-# TEST_INIT_ENGINE names another engine repository to use instead; the study
-# cases pin its current commit.
+# TEST_INIT_ENGINE names another engine repository to use instead; every case
+# pins its current commit.
 #
 # Exit codes: 0 every case passed, 1 a case failed.
 
@@ -40,10 +40,9 @@ check() { local what="$1"; shift; "$@" >/dev/null 2>&1 || fail "$what"; }
 # broken pipe would then decide the check.
 
 # Every commit made here, init's own included, is throwaway, so none is signed
-# or run through hooks. Without this, init's commit takes the developer's global
-# settings, and a signing key behind a locked agent fails every case that
-# replaces the history. GIT_CONFIG_COUNT reaches each git this script and init
-# start, and overrides the global and repository configuration.
+# or run through hooks, and the developer's own signing or hook set-up cannot
+# fail a case. GIT_CONFIG_COUNT reaches each git this script and init start,
+# and overrides the global and repository configuration.
 # init.defaultBranch is fixed too, since init names a detached clone's branch
 # after it. A case adds keys from index 3 with GIT_CONFIG_COUNT raised.
 export GIT_CONFIG_COUNT=3 \
@@ -62,7 +61,8 @@ local_engine() {
 engine_under_test=$(git -C "$ENGINE_SRC" rev-parse HEAD)
 
 # Copy every tracked and untracked, non-ignored file of the working tree except
-# the engine into $1, deleting first whatever the working tree has deleted.
+# the engine into $1, after removing every file $1 tracks, so a file the
+# working tree has deleted does not survive.
 overlay() {
     local dest="$1" f
     (cd "$dest" && git ls-files -z | { grep -zvx engine || true; } | xargs -0 rm -f)
@@ -123,7 +123,6 @@ run_restore() {
     eval "$cmd" >/dev/null 2>&1 || fail "the printed checkout does not run"
 }
 
-# run_init <clone> <log> <stdin> [shim dir]
 # The Makefile a document keeps, as the engine's document.mk documents it, with
 # ENGINE set to $1.
 engine_makefile() {
@@ -166,6 +165,7 @@ carries_text() {
     done
 }
 
+# run_init <clone> <log> <stdin> [shim dir]
 run_init() {
     local d="$1" log="$2" input="$3" shim="${4:-$WORK/shims/nomktemp}"
     (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
@@ -271,8 +271,7 @@ refs_before_supp() {
 }
 
 # The skeleton's References section ends the main text with the list, and the
-# engine puts it there too when a paper deletes that section; with neither,
-# the PDF printed the list after the supplement.
+# engine puts it there too when a paper deletes that section.
 start "the reference list comes before the supplement"
 printf '@article{k1, author = {Doe, Jane}, title = {A work}, journal = {J Test}, year = {2020}}\n' > "$c/references.bib"
 awk '/^# Methods$/ { print "The introduction cites [@k1].\n" } { print }' "$c/main.md" > "$WORK/refs.md"
@@ -532,7 +531,7 @@ if ! run_init "$t" "$WORK/excluded-again.log" "${answers}y"; then
 fi
 
 # Only the remotes that point at the template go, in either URL form; one of
-# the author's stays, and the branch tracks nothing the sweep deleted.
+# the author's stays, and the branch tracks no ref init deleted.
 start "a remote of the author's survives"
 t="$WORK/remotes"
 fresh_clone "$t"
@@ -723,8 +722,6 @@ git clone -q --no-recurse-submodules "$s" "$c" && local_engine "$c"
 check "make -C manuscript docx fails in a co-author's clone" make -C "$c/manuscript" docx
 check "make -C protocol pdf fails in a co-author's clone" make -C "$c/protocol" pdf
 
-# The settings init writes commented out must work once uncommented, with the
-# results beside the documents as the comment's own example path puts them.
 # The checklists setting init writes commented out must replace the journal
 # profile's list once uncommented: AJE's profile names none.
 start "a document names its own reporting checklists"
@@ -744,6 +741,8 @@ else
 fi
 rm -rf "$m/build" "$m/checklists/strobe.md" "$m/checklists/record.md"
 
+# The settings init writes commented out must work once uncommented, with the
+# results beside the documents as the comment's own example path puts them.
 start "a document fills its numbers from the study's results file"
 m="$c/manuscript"
 mkdir -p "$c/results"
@@ -889,8 +888,8 @@ check "make docs fails in the study" make -C "$t" docs
 check "make lint fails in the study" make -C "$t" lint
 check "the study's repository check fails" make -C "$t" check-repository
 # A home path on the first of many lines of a built document, far longer than
-# a pipe's buffer:
-# the check must find it, however early its grep sees the match.
+# a pipe's buffer: the check must find it, however early its grep sees the
+# match.
 mkdir -p "$t/manuscript/build/word"
 { printf '<w:t>/Users/someone/cohort.csv</w:t>\n'; yes '<w:t>x</w:t>' | head -n 2000000; } > "$t/manuscript/build/word/document.xml"
 (cd "$t/manuscript/build" && zip -q -r leak.docx word)
