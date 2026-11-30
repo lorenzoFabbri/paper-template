@@ -209,14 +209,17 @@ if [[ $study -eq 0 ]] &&
     alternates="$(git -C "$ROOT" rev-parse --absolute-git-dir)/objects/info/alternates"
     [[ -e "$alternates" ]] && skip_gc=1
 
-    # Whether origin belongs to the template or to the author decides whether
-    # dropping the remotes is a favour or a theft. The URL says; the commit
-    # count does not.
-    #
-    # Matched on the repository name, so a fork keeping that name is read as the
-    # template. A fork is the author's own, so the match is deliberately narrow:
-    # the exact upstream path, not the word anywhere in the URL.
-    # Both separators: HTTPS puts a slash before the owner, SSH a colon.
+    # Whether a remote belongs to the template or to the author decides
+    # whether dropping it is a favour or a theft. The URL says; the commit count
+    # does not. Matched on the exact upstream path, not the word anywhere in
+    # the URL, so a fork under another owner is the author's own. Both
+    # separators: HTTPS puts a slash before the owner, SSH a colon.
+    template_remotes=()
+    for r in $(git -C "$ROOT" remote); do
+        case "$(git -C "$ROOT" remote get-url "$r" | sed 's/\.git$//')" in
+            *[:/]lorenzoFabbri/paper-template) template_remotes+=("$r") ;;
+        esac
+    done
     case "${origin_url%.git}" in
         *[:/]lorenzoFabbri/paper-template) drop_origin=1 ;;
     esac
@@ -747,11 +750,9 @@ if [[ $in_git -eq 1 ]]; then
               echo "[init]        git -C \"$ROOT\" branch -M '"'"'$branch'"'"'" >&2' ERR
 
         ############ point of no return: the first ref deletion ############
-        if [[ $drop_origin -eq 1 ]]; then
-            for r in $(git -C "$ROOT" remote); do
-                git -C "$ROOT" remote remove "$r"
-            done
-        fi
+        for r in ${template_remotes[@]+"${template_remotes[@]}"}; do
+            git -C "$ROOT" remote remove "$r"
+        done
         # Every ref except the one being kept: refs/stash, notes, refs/original
         # and refs/bisect each hold the old history alive on their own.
         #
@@ -768,6 +769,9 @@ if [[ $in_git -eq 1 ]]; then
         # The sweep ran while HEAD was still __paper_init, so the rename is the
         # last step and cannot leave the branch pointing at deleted refs.
         git -C "$ROOT" branch -q -M "$branch"
+        # A remote the author kept still holds the old history, and the branch
+        # would track a ref the sweep deleted.
+        git -C "$ROOT" branch -q --unset-upstream "$branch" 2>/dev/null || true
 
         # Not reachability roots — gc prunes the old history with these in place.
         # Removed so none is left printing a sha that no longer resolves.
@@ -783,7 +787,14 @@ if [[ $in_git -eq 1 ]]; then
         fi
 
         echo "  replaced the template's history with one commit"
-        [[ $drop_origin -eq 1 ]] && echo "  removed  the template's remotes — origin pointed at the template"
+        if [[ ${#template_remotes[@]} -gt 0 ]]; then
+            echo "  removed  the remotes that point at the template: ${template_remotes[*]}"
+        fi
+        kept=$(git -C "$ROOT" remote | tr '\n' ' ')
+        if [[ -n "$kept" ]]; then
+            echo "  kept     your remotes: ${kept% }. The first push of $branch to one of them"
+            echo "           replaces the history it holds, so it needs --force."
+        fi
     else
         echo "  kept the existing history"
         echo

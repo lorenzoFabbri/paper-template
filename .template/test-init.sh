@@ -458,6 +458,35 @@ if ! run_init "$t" "$WORK/excluded-again.log" "${answers}y"; then
     fail "init refuses to run again after the printed restore"; sed 's/^/    /' "$WORK/excluded-again.log" >&2
 fi
 
+# Only the remotes that point at the template go, in either URL form; one of
+# the author's stays, and the branch tracks nothing the sweep deleted.
+start "a remote of the author's survives"
+t="$WORK/remotes"
+fresh_clone "$t"
+git -C "$t" remote set-url origin git@github.com:lorenzoFabbri/paper-template.git
+git -C "$t" remote add mine https://example.invalid/me/my-paper.git
+if ! run_init "$t" "$WORK/remotes.log" "${answers}y"; then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/remotes.log" >&2
+fi
+[[ "$(git -C "$t" remote)" == mine ]] || fail "the remotes left are not exactly the author's"
+grep -q 'removed  the remotes that point at the template: origin' "$WORK/remotes.log" \
+    || fail "init does not say it removed origin"
+
+start "an origin of the author's is kept, and the README names it"
+t="$WORK/ownorigin"
+fresh_clone "$t"
+git -C "$t" remote set-url origin git@github.com:someone/my-paper.git
+git -C "$t" branch -q --set-upstream-to=origin/main main
+if ! run_init "$t" "$WORK/ownorigin.log" "${answers}y"; then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/ownorigin.log" >&2
+fi
+[[ "$(git -C "$t" remote get-url origin 2>/dev/null)" == git@github.com:someone/my-paper.git ]] \
+    || fail "the author's origin did not survive"
+grep -qF 'git clone --recurse-submodules git@github.com:someone/my-paper.git' "$t/README.md" \
+    || fail "the README's clone line does not name the author's origin"
+[[ -z "$(git -C "$t" config --get branch.main.remote)" ]] || fail "main still tracks a deleted ref"
+grep -q 'needs --force' "$WORK/ownorigin.log" || fail "init does not say the first push needs --force"
+
 ############  A clone without its engine  ##################################
 
 start "every target that needs the engine names it when it is missing"
