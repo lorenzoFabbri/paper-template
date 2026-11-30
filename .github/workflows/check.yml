@@ -11,18 +11,27 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # Full history and tags, for the template and the engine alike: make
+      # test-init clones both from this checkout, and init refuses an engine
+      # pin no branch or tag of the clone holds, or a template tag no branch
+      # contains.
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0
 
+      # The pair in engine/tests/papers/TOOLING, as the engine's CI installs
+      # it, so make check compares with renderings made by the same pandoc.
+      # The crossref tag is v0.3.26b because v0.3.26 was built against an
+      # older pandoc.
       - name: Install pandoc and pandoc-crossref
         run: |
           set -euo pipefail
           curl -fsSL -o pandoc.deb \
-            https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-1-amd64.deb
+            https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
           sudo dpkg -i pandoc.deb
           curl -fsSL -o crossref.tar.xz \
-            https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.25/pandoc-crossref-Linux-X64.tar.xz
+            https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.26b/pandoc-crossref-Linux-X64.tar.xz
           tar -xJf crossref.tar.xz pandoc-crossref
           sudo install -m 0755 pandoc-crossref /usr/local/bin/pandoc-crossref
 
@@ -48,8 +57,6 @@ jobs:
 
       - uses: astral-sh/setup-uv@v5
 
-      # checkout fetches submodules shallow and without tags, so describe has
-      # nothing to name the commit with. The pin itself is what matters.
       - name: Engine pin
         run: |
           git submodule status
@@ -58,6 +65,18 @@ jobs:
 
       - run: make lint
       - run: make check
+
+      # Init commits, so the runner needs an identity, and init refuses one
+      # git would synthesise. A pull request is checked out on a detached
+      # HEAD, which a user's clone never is, so the clones get a branch.
+      - name: make test-init
+        run: |
+          set -euo pipefail
+          git config --global user.name "paper-template CI"
+          git config --global user.email "ci@example.invalid"
+          git symbolic-ref -q HEAD >/dev/null || git checkout -q -B main
+          make test-init
+
       - run: make docx
       - run: make pdf
       - run: make submit
