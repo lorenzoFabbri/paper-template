@@ -54,7 +54,7 @@ git add engine && git commit -m "Engine $(git -C engine describe --tags)"
 
 ## What never enters the repository
 
-The delivered data and the analysis's unchecked output stay where the analysis runs; `.gitignore` keeps any `data/` or `output/` folder out of git, along with record-level and database formats, credentials and built documents. `make check` fails if one of those rules is missing, if a tracked file is one they exclude, if Claude Code's deny rules in `.claude/settings.json` are gone, or if a tracked file or a built document names a path on the author's machine; run it after `make docs` so that it covers the built documents.
+The delivered data and the analysis's unchecked output stay where the analysis runs; `.gitignore` keeps any `data/` or `output/` folder out of git, along with record-level and database formats, credentials and built documents. `make check` fails if one of those rules is missing, if a tracked file is one they exclude, if Claude Code's deny rules for data, output and credentials in `.claude/settings.json` are gone, or if a tracked file or a built document names a path on the author's machine; run it after `make docs` so that it covers the built documents.
 
 The study master file holds the dated versions of the protocol and the analysis plan, what was filed with the data holder and the ethics committee, declarations, signed commitments, correspondence, reviewer reports and the co-authors' Word rounds. It is kept outside git.
 

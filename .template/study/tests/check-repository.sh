@@ -62,7 +62,10 @@ tracked_ignored=$(rules ls-files -ci --exclude-standard)
 $tracked_ignored"
 
 # 3. Claude Code's deny rules.
-for rule in 'Read(**/data/**)' 'Read(**/output/**)' 'Edit(**/data/**)' 'Edit(**/output/**)' 'Edit(engine/**)'; do
+# A leading / anchors a rule at the repository's root; without it a rule covers
+# only the folder Claude Code is in.
+for rule in 'Read(/**/data/**)' 'Read(/**/output/**)' 'Edit(/**/data/**)' 'Edit(/**/output/**)' 'Edit(/engine/**)' \
+            'Read(/**/.Renviron)' 'Read(/**/.env)' 'Read(/**/.env.*)' 'Read(/**/*.pem)' 'Read(/**/*.key)'; do
   python3 - "$rule" <<'PY' || fail ".claude/settings.json does not deny $rule"
 import json, sys
 deny = json.load(open(".claude/settings.json")).get("permissions", {}).get("deny", [])
@@ -76,15 +79,17 @@ hits=$(git grep -nIE "$machine_path" -- . ':!engine')
 [ -z "$hits" ] || fail "machine paths in tracked files:
 $hits"
 
-# 5. No machine path in a built document, in its text or its metadata.
+# 5. No machine path in a built document, in its text or its metadata. grep
+#    reads to the end instead of stopping at a match with -q: under pipefail,
+#    unzip or pdftotext killed by SIGPIPE would make a match look like none.
 shopt -s nullglob
 for f in */build/*.docx; do
-  unzip -p "$f" | LC_ALL=C grep -aqE "$machine_path" && fail "$f names a machine path"
+  unzip -p "$f" | LC_ALL=C grep -aE "$machine_path" >/dev/null && fail "$f names a machine path"
 done
 for f in */build/*.pdf; do
   LC_ALL=C grep -aqE "$machine_path" "$f" && fail "$f names a machine path"
   if command -v pdftotext >/dev/null; then
-    pdftotext -q "$f" - | grep -qE "$machine_path" && fail "the text of $f names a machine path"
+    pdftotext -q "$f" - | grep -E "$machine_path" >/dev/null && fail "the text of $f names a machine path"
   fi
 done
 

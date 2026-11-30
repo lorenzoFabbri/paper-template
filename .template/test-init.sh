@@ -851,6 +851,14 @@ cmp -s "$WORK/whole.want" "$WORK/whole.got" || fail "the study's README does not
 check "make docs fails in the study" make -C "$t" docs
 check "make lint fails in the study" make -C "$t" lint
 check "the study's repository check fails" make -C "$t" check-repository
+# A home path on the first of many lines of a built document, far longer than
+# a pipe's buffer:
+# the check must find it, however early its grep sees the match.
+mkdir -p "$t/manuscript/build/word"
+{ printf '<w:t>/Users/someone/cohort.csv</w:t>\n'; yes '<w:t>x</w:t>' | head -n 2000000; } > "$t/manuscript/build/word/document.xml"
+(cd "$t/manuscript/build" && zip -q -r leak.docx word)
+make -C "$t" check-repository >/dev/null 2>&1 && fail "the repository check misses a home path in a long built DOCX"
+rm -rf "$t/manuscript/build/word" "$t/manuscript/build/leak.docx"
 check "make check at the study's root did not run the engine's suite" suite_ran "$t"
 check "make -C manuscript submit fails" make -C "$t/manuscript" submit
 if make -C "$t/protocol" submit >"$WORK/whole-submit.log" 2>&1; then
