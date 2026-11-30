@@ -14,7 +14,7 @@ make init
 
 `--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target that needs the engine says so rather than failing obscurely — `make help` and `make clean` do not need it and still work — and `git submodule update --init` fixes it.
 
-`make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal, citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
+`make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal, citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
 
 ## Write
 

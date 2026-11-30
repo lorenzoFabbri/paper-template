@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # init-paper.sh — turn a fresh clone of the template into a paper.
 #
-# Writes paper.yml from the answers given, replaces the template's README with
-# one about the paper, and removes the scaffolding that exists only to develop
-# the template: CLAUDE.md, .claude/, CHANGELOG.md, the init block in the
-# Makefile, and this directory. engine/ stays: it is a submodule, and a paper
-# owns nothing inside it.
+# Writes paper.yml from the answers given, replaces the template's README and
+# CLAUDE.md with ones about the paper, and removes the scaffolding that exists
+# only to develop the template: .claude/, CHANGELOG.md, .github/, the init
+# block in the Makefile, and this directory. engine/ stays: it is a submodule,
+# and a paper owns nothing inside it.
 #
 # Answers are read from stdin in the order prompted, so the script can be
 # driven by a heredoc as well as by hand.
@@ -329,6 +329,27 @@ new_readme=$(print_readme)
 # Command substitution strips the trailing blank line the deleted block leaves.
 new_makefile=$(sed '/^# >>> template-init$/,/^# <<< template-init$/d' "$ROOT/Makefile")
 
+# The template's CLAUDE.md is about developing the template. The paper gets a
+# short one about writing it, and no .claude/settings.json: in a study
+# repository a settings file in a document folder is never read by a session
+# started at the study's root, while a nested CLAUDE.md is loaded as soon as
+# Claude touches a file beside it.
+print_claude_md() {
+    cat <<'MARKDOWN'
+# Writing this paper
+
+This repository is one paper, written in Markdown and built by manuscript-engine. `README.md` is its documentation.
+
+- Prose is in `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
+- The authoring syntax (citations, figures, tables, the supplement boundary, checklist anchors, Word styles, notes to co-authors) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
+- `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
+- `engine/` is a git submodule pinned to a tagged release of manuscript-engine. Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned here with the commands in `README.md`.
+- `make docx` builds `build/main.docx` and `build/supplement.docx`, `make pdf` builds `build/main.pdf`, and `make submit` packages the bundle for the journal in `paper.yml`. `make check` runs the engine's test suite, `make lint` checks `paper.yml`, and `make clean` removes `build/`, which is not tracked.
+- `make bib` rewrites `references.bib` from Zotero, and `make docx-live` needs Zotero running. Both reach Zotero on 127.0.0.1:23119; no other target uses the network.
+MARKDOWN
+}
+new_claude_md=$(print_claude_md)
+
 ##########################  Phase 3 — filesystem  #############################
 
 trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
@@ -338,12 +359,13 @@ trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
 printf '%s\n' "$new_paper_yml" > "$ROOT/paper.yml"
 printf '%s\n' "$new_readme" > "$ROOT/README.md"
 printf '%s\n' "$new_makefile" > "$ROOT/Makefile"
+printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
 
 # .github goes too: the workflow tests the template — that `make init` exists
 # and that no example content survives — and a paper has neither. Left behind,
 # it fails on the paper's first push, asserting a target this script just
 # removed. A paper that wants CI wants a different one.
-rm -rf "$ROOT/CLAUDE.md" "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
+rm -rf "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
 
 # Last, and never anything under engine/: deleting a file the engine tracks
 # would leave the submodule permanently modified in every clone. Bash keeps
@@ -354,7 +376,8 @@ trap - ERR
 echo
 echo "  wrote    paper.yml"
 echo "  wrote    README.md"
-echo "  removed  CLAUDE.md .claude/ CHANGELOG.md .github/ .template/"
+echo "  wrote    CLAUDE.md, about writing this paper"
+echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
 echo "  removed  the init target from the Makefile"
 echo "  kept     engine/ at $(git -C "$ROOT/engine" describe --tags 2>/dev/null || echo 'its pinned commit')"
 

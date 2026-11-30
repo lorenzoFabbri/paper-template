@@ -1,13 +1,18 @@
 {
   "permissions": {
     "allow": [
-      "Bash(make:*)",
+      "Bash(make check)",
+      "Bash(make lint)",
+      "Bash(make help)",
+      "Bash(make docx)",
+      "Bash(make pdf)",
+      "Bash(make clean)",
+      "Bash(make test-init)",
       "Bash(pandoc:*)",
       "Bash(typst:*)",
       "Bash(yq:*)",
-      "Bash(python3:*)",
-      "Bash(uvx:*)",
-      "Bash(unzip:*)",
+      "Bash(unzip -l:*)",
+      "Bash(unzip -p:*)",
       "Bash(pdftotext:*)",
       "Bash(pdfinfo:*)",
       "Bash(xmllint:*)",
@@ -18,6 +23,10 @@
       "Bash(git show:*)",
       "Bash(./engine/tests/run-tests.sh)",
       "Bash(./engine/refresh-bib.sh:*)"
+    ],
+    "deny": [
+      "Bash(make init)",
+      "Bash(make init:*)"
     ]
   }
 }

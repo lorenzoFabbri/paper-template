@@ -12,6 +12,8 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 - The README init writes lists the real requirements: mikefarah's yq v4, pdftotext, unzip and curl, and no PyYAML, which nothing needs. Init's summary names every directory it removes.
 - The README, and the one init writes, now state that only `make docx` builds the supplement as its own document, and explain how to name a table file in `tables/` and that the built documents show only its caption. The README also says that `main.md` starts with an empty abstract block and that figures are numbered in order of appearance. It describes `make check` as comparing each of the engine's test papers with its recorded rendering, and no longer counts the papers, a count that was four while the engine had five.
 - Init copies the authoring-syntax table from the template's README into the paper's, instead of writing a second copy of it that a change to the README would leave behind.
+- Init writes a `CLAUDE.md` of a dozen lines for the paper, naming where the authoring syntax is documented, `paper.yml` as the only settings file, the rule never to edit `engine/`, and the build targets. It writes no `.claude/settings.json`.
+- The template's own `.claude/settings.json` allows exact `make` targets and the engine's two named scripts instead of any `make`, `python3` or `uvx` command, and denies `make init`, which on the template's checkout would rewrite the template.
 - `make test-init` runs init on throwaway clones of the working tree and checks what it leaves behind, replacing the manual procedure in `CLAUDE.md`.
 
 ## 1.0.0

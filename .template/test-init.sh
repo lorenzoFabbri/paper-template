@@ -115,9 +115,13 @@ check "the engine pin moved" bash -c "git -C '$t' submodule status | grep -q '^ 
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "working tree not clean after init"
 grep -q template-init "$t/Makefile" && fail "the init block survives in the Makefile"
 grep -n PHONY "$t/Makefile" | grep -qw init && fail "init is still declared phony"
-for gone in CLAUDE.md .claude CHANGELOG.md .github .template; do
+for gone in .claude CHANGELOG.md .github .template; do
     [[ -e "$t/$gone" ]] && fail "$gone survives init"
 done
+grep -q '^# Writing this paper' "$t/CLAUDE.md" 2>/dev/null || fail "init wrote no CLAUDE.md about the paper"
+[[ "$(wc -l < "$t/CLAUDE.md")" -le 20 ]] || fail "the paper's CLAUDE.md runs past 20 lines"
+grep -q 'paper.yml. is the only settings file' "$t/CLAUDE.md" || fail "the paper's CLAUDE.md does not name paper.yml as the only settings file"
+grep -q 'Never edit, add or delete anything under it' "$t/CLAUDE.md" || fail "the paper's CLAUDE.md does not forbid editing the engine"
 check "make docx fails on the initialised paper" make -C "$t" docx
 check "make lint fails on the initialised paper" make -C "$t" lint
 c="$WORK/coauthor"
