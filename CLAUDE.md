@@ -5,15 +5,15 @@ Init refuses to run where the repository's local git configuration sets `paper-t
 
 ## What this is
 
-A paper template. The repository root is the paper — `main.md`, `paper.yml`, `references.bib`, `figures/`, `tables/` — and `engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine) as a git submodule, pinned to a tagged release. Someone clones this with `--recurse-submodules`, runs `make init`, and writes.
+A paper template. The repository root is the paper — `main.md`, `paper.yml`, `references.bib`, `figures/`, `tables/`, `checklists/` — and `engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine) as a git submodule, pinned to a tagged release. Someone clones this with `--recurse-submodules`, runs `make init`, and writes.
 
 What ships is a skeleton, not a worked example: `main.md` is headings, a References heading over an empty `::: {#refs}` div, and the supplement marker, `figures/`, `tables/` and `checklists/` are empty, and `references.bib` has no entries. Nothing invented, so nothing invented can survive into a submission bundle. The authoring syntax is documented in the table in `README.md`, and `.template/init-paper.sh` copies that table into the README it writes, which is the only reason a paper still has it after init. The table has no other copy, so a change to the syntax is made there.
 
 Two properties are the point of the whole thing, and changes that weaken either are not worth making:
 
-**`paper.yml` is the only file a paper edits.** If a new setting appears, it goes in `paper.yml`, read with `yq` by the targets in the engine's `document.mk` and handed to pandoc as `--metadata-file`. Do not add a Make variable, an environment variable or a second config file. The Makefile's `ENGINE` line is not a setting: it names where the engine sits relative to the document folder, `engine` for a paper at its repository's root, and init writes it. The template's Makefile adds the template's own targets (`init`, `test-init`, `lint-init`) after the include, and init replaces it with the five lines `engine/document.mk` documents, which `make test-init` compares it with.
+The first is that `paper.yml` is the only file a paper edits. If a new setting appears, it goes in `paper.yml`, read with `yq` by the targets in the engine's `document.mk` and handed to pandoc as `--metadata-file`. Do not add a Make variable, an environment variable or a second config file. The Makefile's `ENGINE` line is not a setting: it names where the engine sits relative to the document folder, `engine` for a paper at its repository's root, and init writes it. The template's Makefile adds the template's own targets (`init`, `test-init`, `lint-init`) after the include, and init replaces it with the five lines `engine/document.mk` documents, which `make test-init` compares it with.
 
-**A build touches nothing but the local machine.** No fetching styles, no checking for updates, no network; the only exceptions are the two targets that talk to Zotero on the local machine, which `README.md` names under "The engine". `git submodule update --remote` is an act the author takes deliberately, never something a target does.
+The second is that a build touches nothing but the local machine. No fetching styles, no checking for updates, no network; the only exceptions are the two targets that talk to Zotero on the local machine, which `README.md` names under "The engine". `git submodule update --remote` is an act the author takes deliberately, never something a target does.
 
 ## The submodule boundary
 
@@ -21,7 +21,7 @@ Everything under `engine/` belongs to the other repository. This one cannot comm
 
 - Never write to `engine/`. A build writing an unignored file inside it leaves the submodule dirty in every paper. `make check` writes only to `engine/tests/papers/*/build/`, which the engine's own `.gitignore` covers.
 - Never delete a file the engine tracks. That is why `init-paper.sh` lives here, in `.template/`, and deletes itself rather than something in `engine/`.
-- `make check-regenerate` is not a target here. Recording goldens rewrites files the engine owns; it belongs in the engine's own Makefile, where the filter change and the regenerated golden land in one commit.
+- `make check-regenerate` is not a target here. Recording the renderings again rewrites files the engine owns, so it belongs in the engine's own Makefile, where the filter change and the new rendering land in one commit.
 - Nothing in this repository may need a pip install. The engine reads YAML through `yq` and imports only the standard library, so a paper survives an interpreter upgrade that empties site-packages. Do not add a dependency that would undo that.
 - A pipeline or filter change belongs in the engine, followed by a release there and a submodule bump here.
 
@@ -53,7 +53,7 @@ Before it asks anything, init checks whether the folder it runs in is the root o
 
 The ref check is the one that matters most. Replacing the history deletes every ref, so a stash or a branch the author made would go with the template's, and this script has no way to weigh what that work is worth. It refuses instead. The exception is a tag whose commit a remote-tracking branch contains: the remote still holds that commit, and a fresh clone carries the template's release tags, so refusing them would refuse every clone.
 
-The sweep uses `grep -vxF`, not `for-each-ref --exclude`, which needs git 2.42 — newer than Debian 12 or Ubuntu 22.04 ship. `make test-init` runs init under a `git` shim that exits 129 for `--exclude`, as an old git does; init must still finish, leaving one commit and no stray refs.
+Both the ref check and the deletion of every ref in the history replacement filter with `grep -vxF`, not `for-each-ref --exclude`, which needs git 2.42 — newer than Debian 12 or Ubuntu 22.04 ship. `make test-init` runs init under a `git` shim that exits 129 for `--exclude`, as an old git does; init must still finish, leaving one commit and no stray refs.
 
 A detached HEAD is not a refusal. `symbolic-ref --quiet` with a fallback branch name keeps `set -e` from killing the script there, and `git branch -M` then creates the branch that did not exist. Test it too, because a failure on this path comes after the filesystem has been rewritten.
 
