@@ -4,6 +4,10 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
+## Unreleased
+
+- CI downloads pandoc, pandoc-crossref and typst into the runner's temporary directory. It used to download them into the checkout, and `make test-init`, which copies the checkout's untracked files into the papers it makes and checks that they hold nothing else, failed on every run from 1.1.1 on.
+
 ## 1.2.0
 
 The engine is pinned at v3.5.0, and the template's advice follows what that engine does: a citation that names its author in the sentence is written `Name et al. [@key]` under the default numeric style, a live DOCX needs the engine's CSL file installed in Zotero, and a paper names its own reporting checklists. A protocol or an analysis plan can be started with no journal.

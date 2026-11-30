@@ -23,10 +23,13 @@ jobs:
       # The pair in engine/tests/papers/TOOLING, as the engine's CI installs
       # it, so make check compares with renderings made by the same pandoc.
       # The crossref tag is v0.3.26b because v0.3.26 was built against an
-      # older pandoc.
+      # older pandoc. Downloads go to the runner's temporary directory,
+      # because make test-init copies the checkout's untracked files into
+      # the papers it makes and checks that they hold nothing else.
       - name: Install pandoc and pandoc-crossref
         run: |
           set -euo pipefail
+          cd "$RUNNER_TEMP"
           curl -fsSL -o pandoc.deb \
             https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
           sudo dpkg -i pandoc.deb
@@ -47,6 +50,7 @@ jobs:
       - name: Install typst
         run: |
           set -euo pipefail
+          cd "$RUNNER_TEMP"
           curl -fsSL -o typst.tar.xz \
             https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
           tar -xJf typst.tar.xz --strip-components=1 typst-x86_64-unknown-linux-musl/typst
