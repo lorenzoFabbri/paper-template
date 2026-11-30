@@ -56,6 +56,14 @@ ROOT=$(pwd -P)
 
 [[ -f "$ROOT/Makefile" ]] || die "$ROOT does not look like the template (no Makefile)."
 
+# The template's own development checkout carries this key in its local
+# configuration, which no clone copies; on that checkout init would rewrite
+# the template itself. A check in the script holds however init is started.
+if [[ "$(git -C "$ROOT" config --local --bool --get paper-template.develop 2>/dev/null)" == true ]]; then
+    die "this is the template's own development checkout (git config paper-template.develop).
+       Init is tested with 'make test-init', on throwaway clones."
+fi
+
 # Two layouts. A paper at the root of its own repository owns that repository,
 # its engine at engine/, and may have its history replaced. A document in a
 # subdirectory of an existing repository (a study repository holding

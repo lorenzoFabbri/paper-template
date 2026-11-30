@@ -2,7 +2,7 @@
 
 This file is for developing the template. `make init` replaces it with a short `CLAUDE.md` about writing the paper, composed in `.template/init-paper.sh`, and deletes `.claude/`, so a paper carries neither these rules nor this allow-list. The paper gets no settings file because a `.claude/settings.json` in a document folder of a study repository is never read by a session started at the study's root. A document folder in a study repository gets no `CLAUDE.md` at all: the study's own, at its root, covers all its documents, and init's closing message says so.
 
-`.claude/settings.json` denies `make init`, which on this checkout would rewrite the template itself. Init is exercised through `make test-init`, on throwaway clones.
+Init refuses to run where the repository's local git configuration sets `paper-template.develop` to true, because on the template's own checkout it would rewrite the template. No clone copies that setting, so set it once in each checkout used to develop the template, with `git config paper-template.develop true`. `.claude/settings.json` also denies `make init` in the forms Claude Code usually writes it. Init is exercised through `make test-init`, on throwaway clones.
 
 ## What this is
 

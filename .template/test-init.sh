@@ -392,6 +392,8 @@ refused "a document named after a folder that exists" "'protocol' already exists
     $'study\nprotocol\n'"${doc_answers}y" bash -c 'mkdir protocol && touch protocol/notes.txt'
 refused "a document name make cannot list" "'My' is not a document folder name" \
     $'study\nMy Doc\n'"${doc_answers}y" true
+refused "the template's own development checkout" 'development checkout' "${answers}y" \
+    git config paper-template.develop true
 refused "no Makefile at the root" 'does not look like the template' "${answers}y" \
     bash -c 'git rm -q Makefile && git commit -qm "no Makefile"'
 refused "an engine/ that is not a submodule" 'not an initialised submodule' "${answers}y" \
