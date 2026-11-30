@@ -60,9 +60,10 @@ build:
   # Typst theme → engine/templates/typst/<typst-theme>.typ.
   typst-theme: default
 
-  # Better BibTeX collection name, used by `make bib` and `make docx-live`.
-  # Give the full path from the library root; leave empty if you maintain
-  # references.bib by hand.
+  # Better BibTeX collection name, from which `make bib` rewrites
+  # references.bib. Give the full path from the library root; leave empty if
+  # you maintain references.bib by hand. `make docx-live` does not read it: it
+  # looks each key up in the whole Zotero library.
   zotero-collection: ""
 
   # The analysis's exported JSON, relative to this file; [key]{.result digits=N} reads it.
