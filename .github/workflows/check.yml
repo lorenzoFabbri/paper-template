@@ -51,8 +51,8 @@ jobs:
           sudo install -m 0755 pandoc-crossref /usr/local/bin/pandoc-crossref
 
       # Not `apt install yq`: that is a different program, and the engine
-      # refuses it by name. The digest is the SHA-256 column of the release's
-      # checksums file, since this release publishes none of its own.
+      # refuses it by name. yq's release publishes no digest per file, so the
+      # digest is the SHA-256 column of its `checksums` file.
       - name: Install mikefarah/yq
         run: |
           set -euo pipefail
