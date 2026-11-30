@@ -77,17 +77,28 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && git -C "$ROOT" rev-pars
     fi
 
     # Replacing the history deletes every ref, so anything the author made
-    # themselves would go with the template's. A fresh clone has one branch and
-    # nothing else; more than that means work only they can judge, and this
+    # themselves would go with the template's. A fresh clone has one branch
+    # and the template's release tags. A tag whose commit a remote-tracking
+    # branch contains marks a commit the remote still holds, so deleting it
+    # loses nothing; that is how the template's own tags are told apart, using
+    # only refs already on disk. Any other ref (a branch, a stash, a tag on a
+    # commit no remote has) means work only the author can judge, and this
     # script is not entitled to weigh it.
     own_refs=$(git -C "$ROOT" for-each-ref --format='%(refname)' \
                    refs/heads refs/tags refs/stash \
-                 | { grep -vxF "refs/heads/$branch" || true; })
+                 | { grep -vxF "refs/heads/$branch" || true; } \
+                 | while IFS= read -r r; do
+                       if [[ "$r" == refs/tags/* ]] &&
+                          [[ -n "$(git -C "$ROOT" branch -r --contains "$r^{commit}" 2>/dev/null)" ]]; then
+                           continue
+                       fi
+                       printf '%s\n' "$r"
+                   done)
     if [[ -n "$own_refs" ]]; then
-        echo "[init] ERROR: this repository holds refs besides '$branch':" >&2
+        echo "[init] ERROR: this repository holds refs of your own besides '$branch':" >&2
         while IFS= read -r r; do echo "[init]          $r" >&2; done <<< "$own_refs"
-        echo "[init]        Replacing the history would delete them, and a stash or a" >&2
-        echo "[init]        branch of your own is not the template's to remove." >&2
+        echo "[init]        Replacing the history would delete them, and a stash, a" >&2
+        echo "[init]        branch or a tag of your own is not the template's to remove." >&2
         echo "[init]        Delete or merge them yourself, then run init again." >&2
         exit 2
     fi

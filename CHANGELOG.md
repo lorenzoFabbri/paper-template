@@ -4,6 +4,11 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
+## Unreleased
+
+- `make init` runs on a fresh clone again. A clone carries the template's release tags, and init refused every one of them as the author's own refs, so no clone could be initialised. A tag whose commit a remote-tracking branch contains is now taken to be the template's; a branch, a stash or a tag on a commit no remote holds is still refused.
+- `make test-init` runs init on throwaway clones of the working tree and checks what it leaves behind, replacing the manual procedure in `CLAUDE.md`.
+
 ## 1.0.0
 
 Split out of manuscript-engine, which was a GitHub template and so copied the build machinery into every paper permanently. This repository is the paper; the machinery arrives as a submodule.

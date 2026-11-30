@@ -148,10 +148,14 @@ clean:
 # and removes the template's own scaffolding along with this whole block. The
 # block is self-contained, so deleting it leaves no target and no .PHONY entry
 # behind — which is why `init` is absent from the .PHONY line above.
-.PHONY: init lint-init
+.PHONY: init lint-init test-init
 lint: lint-init
 lint-init:
-	@uvx --quiet --from "$(SHELLCHECK)" shellcheck --shell=bash "$(ROOT)/.template/init-paper.sh"
+	@uvx --quiet --from "$(SHELLCHECK)" shellcheck --shell=bash \
+		"$(ROOT)/.template/init-paper.sh" "$(ROOT)/.template/test-init.sh"
+# Runs init on throwaway clones of the working tree and checks the result.
+test-init: engine-present
+	@"$(ROOT)/.template/test-init.sh"
 init: engine-present
 	@"$(ROOT)/.template/init-paper.sh" "$(ROOT)"
 # <<< template-init

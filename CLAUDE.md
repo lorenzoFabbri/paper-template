@@ -45,42 +45,13 @@ Both linters are pinned. Unpinned, `uvx` resolves to whatever is newest, and the
 
 ## Testing a change to init
 
-`make init` is destructive, removes itself, and can rewrite git history. Test it on a clone. Answers are read from stdin in the order prompted; the last one decides whether to replace the template's history, so `n` keeps it.
+`make init` is destructive, removes itself, and can rewrite git history, so it is tested on throwaway clones and never on this checkout. `make test-init` does that: each case clones this repository, overlays the working tree on the clone and commits it there, so an uncommitted change is what gets tested while the clone stays clean, as init requires. The clone keeps the template's release tags, as a clone from GitHub does, its origin is set to the template's GitHub URL, and its engine comes from the local `engine/`. Init reads its answers from stdin in the order it prompts, and the last answer decides whether the template's history is replaced.
 
-**Commit your change before cloning.** Init refuses to run on a dirty tree, so copying the working-tree script over the clone's — which is what a clone of an uncommitted change would need — is exactly what it rejects. Commit, then clone, and the clone carries what you are testing.
+Running init proves nothing on its own, so each case asserts what init leaves behind. After a history replacement that means exactly one commit object in the whole store (the engine's commits live in `.git/modules/engine/objects`, a separate store, so they do not count), no ref but the branch, no remote, the engine still a gitlink at the recorded pin with `branch = release` in `.gitmodules`, a clean working tree, no init block in the Makefile, the scaffolding gone, and `make docx` working both in the paper and in a co-author's clone of it. A change to init adds a case to `.template/test-init.sh` for each path it adds or alters, and the case is seen to fail with the change reverted.
 
-```sh
-git commit -am 'wip'          # init refuses a dirty tree; the clone must carry the change
-rm -rf /tmp/t && git clone --recurse-submodules -q . /tmp/t
-cd /tmp/t && old=$(git rev-parse HEAD)
-./.template/init-paper.sh /tmp/t <<< $'Title\nShort\nName\nemail\norcid\nAffiliation\naje\nvancouver\ncollection\ny\n'
-```
+Init refuses, before touching anything, on: no `Makefile` at the root, an uninitialised `engine/`, an `engine/` that is populated but not a repository, an engine pinned to a commit on no remote branch or tag, a `user.email` that only exists because git synthesised one from the hostname, a branch named `__paper_init` already existing, any ref of the author's besides the current branch (another branch, a stash, or a tag on a commit no remote-tracking branch contains), a dirty working tree, and a journal key or citation style that names no file in the engine. Each deserves its own case in `.template/test-init.sh`, ending in a `git status --porcelain` that comes back empty.
 
-Clone rather than copy, and with `--recurse-submodules`, or neither the git branch nor the submodule checks are reached.
-
-Running it proves nothing on its own. Assert:
-
-```sh
-git cat-file -e "$old^{commit}" 2>/dev/null && echo "FAIL: template commit survives"
-[ "$(git rev-list --all --count)" -eq 1 ]                                    # one commit
-[ "$(git cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^commit$')" -eq 1 ]
-[ -z "$(git for-each-ref --exclude=refs/heads/main --format='%(refname)' refs)" ]
-[ -z "$(git remote)" ]                                                       # origin was the template's
-git ls-tree HEAD engine | grep -q '^160000 commit '                          # still a gitlink
-git cat-file -p HEAD:.gitmodules | grep -q 'branch = release'
-git submodule status | grep -q '^ [0-9a-f]\{40\} engine'                     # leading space: pin matches
-[ -z "$(git status --porcelain)" ]
-grep -c template-init Makefile                                               # 0
-grep -n PHONY Makefile                                                       # no init, no lint-init
-make docx && make lint
-git clone --recurse-submodules . /tmp/t2 && make -C /tmp/t2 docx             # a co-author can build it
-```
-
-The third one is load-bearing: exactly one commit object in the whole store. The engine's commits live in `.git/modules/engine/objects`, a separate store, so they do not count.
-
-Init refuses, before touching anything, on: no `Makefile` at the root, an uninitialised `engine/`, an `engine/` that is populated but not a repository, an engine pinned to a commit on no remote branch or tag, a `user.email` that only exists because git synthesised one from the hostname, a branch named `__paper_init` already existing, **any ref besides the current branch — another branch, a tag, a stash**, **a dirty working tree**, and a journal key or citation style that names no file in the engine. Each deserves its own clone and a `git status --porcelain` that comes back empty.
-
-The ref check is the one that matters most. Replacing the history deletes every ref, so a stash or a branch the author made would go with the template's, and this script has no way to weigh what that work is worth. It refuses instead.
+The ref check is the one that matters most. Replacing the history deletes every ref, so a stash or a branch the author made would go with the template's, and this script has no way to weigh what that work is worth. It refuses instead. The exception is a tag whose commit a remote-tracking branch contains: the remote still holds that commit, and a fresh clone carries the template's release tags, so refusing them would refuse every clone.
 
 The sweep uses `grep -vxF`, not `for-each-ref --exclude`, which needs git 2.42 — newer than Debian 12 or Ubuntu 22.04 ship. Test on an old git by putting a shim on `PATH` that exits 129 for `--exclude`; init must still finish, leaving one commit and no stray refs.
 
