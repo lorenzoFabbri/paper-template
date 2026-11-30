@@ -14,11 +14,40 @@ make init
 
 `--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target then stops with a message saying so, and `git submodule update --init` fixes it.
 
-`make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
+`make init` first asks whether to lay out a paper or a study; answer `paper`, the default. It then asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
+
+## Start a study
+
+A study repository holds several documents, one folder each, beside the study's own code and its checked results, and all of them share one engine at the root. Clone the template as for a paper, run `make init`, and answer `study`:
+
+```sh
+git clone --recurse-submodules https://github.com/lorenzoFabbri/paper-template.git my-study
+cd my-study
+make init
+```
+
+Init asks for the document folders, `protocol analysis-plan manuscript` unless you name others, then the paper's questions once for all of them, except the target journal, which it asks for each folder: `none` for the protocol and the analysis plan, which go to a data holder and an ethics committee, and `aje` for the manuscript, by default. Each folder gets its own `paper.yml`, the skeleton `main.md`, an empty `references.bib`, empty `figures/`, `tables/` and `checklists/`, and a Makefile with `ENGINE := ../engine`. A folder name is lower-case letters, digits, `-` and `_`, and cannot be one the study's root uses for something else, such as `analysis` or `results`.
+
+The study's root gets the rest:
+
+```
+Makefile                 make docs, check, lint and clean for every document, from the engine's study.mk
+README.md                the layout, the build, the authoring syntax, and what never enters git
+CLAUDE.md                instructions for Claude Code covering every document
+AI-USE.md                what Claude Code did in the study, completed by you
+.gitignore               data/, output/, record-level formats, credentials and build/ at any depth
+.claude/settings.json    denies Claude Code reading or editing data/ and output/, and editing engine/
+tests/                   check-repository.sh, which make check runs before the engine's suite
+analysis/ results/       the analysis code, and the aggregate results the documents read
+.github/workflows/       a build of every document with no network
+engine/                  the one engine, as a pinned submodule
+```
+
+The paper's own files at the root and `LICENSE` go, since the study's work is not the template's to license, and init then offers to replace the template's history with a single commit, as for a paper. Every folder at the root that holds a `paper.yml` is a document, so `make docs` builds a document added later without any change to the Makefile.
 
 ## Start a document in a study repository
 
-A study repository holds several documents, one folder each (`protocol/`, `analysis-plan/` and `manuscript/`, say), beside the study's own code. Each folder has its own `paper.yml` and `main.md`, and all of them share one engine, the submodule at the study's root. Add that engine once, from the study's root, pinned to a release tag:
+To add a document to a study that already exists, whether init made it or not, copy the template into a folder of its own and run init there. A study made by hand also needs the engine at its root; add it once, from the study's root, pinned to a release tag:
 
 ```sh
 git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
@@ -39,7 +68,7 @@ Init sees that `manuscript/` is a subdirectory of an existing repository and act
 
 A protocol or an analysis plan goes to a data holder and an ethics committee rather than to a journal, so answer the journal question with `none`. Init then writes `journal: ""` in its `paper.yml`. Every target builds as usual except `make submit`, which refuses with a message saying the document names no journal; set `build.journal` later if the document is ever submitted.
 
-Because init writes nothing at the study's root, the root has to provide three files that every document relies on. Init lists them when it finishes; write each once, and they cover every document you add later:
+Because init writes nothing at the study's root, the root has to provide three files that every document relies on. A study made by `make init` has all three already. Init lists them when it finishes; in a study made by hand, write each once, and they cover every document you add later:
 
 - `.gitignore`, with a rule that keeps each document's `build/` folder out of git. The line `build/` ignores a folder of that name anywhere in the study; `/manuscript/build/`, one line per document, ignores only those. Add it before the first build, or `git add manuscript` takes the built files along.
 - `README.md`, with a pointer to the authoring syntax, which is the table under "Write" in this README. Link it at the template release your documents came from, as `https://github.com/lorenzoFabbri/paper-template/blob/v1.2.0/README.md#write`, so the link keeps describing the syntax your engine understands.

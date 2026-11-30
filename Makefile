@@ -22,11 +22,15 @@ endif
 help::
 	@echo "make init       turn this template into your paper (run once, first)"
 lint: lint-init
-# The workflow is linted here, not in `lint`, because init deletes .github/.
+# The workflows and scripts are linted here, not in `lint`, because init
+# deletes .github/ and .template/.
 lint-init:
 	@uvx --quiet --from "$(SHELLCHECK)" shellcheck --shell=bash \
-		"$(ROOT)/.template/init-paper.sh" "$(ROOT)/.template/test-init.sh"
-	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE_DIR)/.yamllint" "$(ROOT)/.github/workflows/"
+		"$(ROOT)/.template/init-paper.sh" "$(ROOT)/.template/test-init.sh" \
+		"$(ROOT)/.template/study/tests/check-repository.sh"
+	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE_DIR)/.yamllint" \
+		"$(ROOT)/.github/workflows/" "$(ROOT)/.template/study/.github/workflows/"
+	@python3 -m json.tool "$(ROOT)/.template/study/claude-settings.json" >/dev/null
 # Runs init on throwaway clones of the working tree and checks the result.
 test-init:
 	@"$(ROOT)/.template/test-init.sh"

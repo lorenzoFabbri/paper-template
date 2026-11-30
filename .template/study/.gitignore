@@ -1,0 +1,48 @@
+# Delivered data and the analysis's unchecked output never enter git, at any
+# depth. Checked aggregate results go to results/ instead.
+data/
+output/
+
+# Formats that hold record-level data or a database, wherever they appear.
+# The bracketed letters match either case, since git compares names exactly
+# unless core.ignorecase is set.
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite3
+*.db
+*.parquet
+*.feather
+*.arrow
+*.fst
+*.qs
+*.qs2
+*.[Rr][Dd][Ss]
+*.[Rr][Dd]ata
+*.[Rr][Dd][Aa]
+*.sas7bdat
+*.dta
+*.sav
+
+# Credentials: the database connection's environment and any key or
+# certificate.
+.Renviron
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Built documents, reproducible from each document's sources.
+build/
+
+# R and editor state.
+.Rhistory
+.Rproj.user/
+renv/library/
+renv/staging/
+.DS_Store
+
+# Claude Code's per-machine settings.
+.claude/settings.local.json

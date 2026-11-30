@@ -85,7 +85,10 @@ fresh_clone() {
     git -C "$d" diff --cached --quiet || git -C "$d" commit -qm 'working tree under test'
 }
 
-answers=$'Title\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\naje\nvancouver\ncollection\n'
+# The answers for one document, in the order init asks them, and the same
+# preceded by the layout question init asks at a repository's root.
+doc_answers=$'Title\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\naje\nvancouver\ncollection\n'
+answers=$'paper\n'"$doc_answers"
 
 # Shims put first on PATH while init runs: a mktemp that always fails, since
 # init must not need one, and a git that rejects `--exclude` as a git older
@@ -334,11 +337,19 @@ refused "a stash" 'refs/stash' "${answers}y" \
 refused "a dirty working tree" 'uncommitted changes' "${answers}y" \
     bash -c 'echo x >> main.md'
 refused "a journal with no profile" "no journal profile 'nosuch'" \
-    $'Title\nShort\nName\ne\no\nAff\nnosuch\nvancouver\ncollection\ny\n' true
+    $'paper\nTitle\nShort\nName\ne\no\nAff\nnosuch\nvancouver\ncollection\ny\n' true
 refused "a citation style with no file" "no citation style 'nosuch'" \
-    $'Title\nShort\nName\ne\no\nAff\naje\nnosuch\ncollection\ny\n' true
+    $'paper\nTitle\nShort\nName\ne\no\nAff\naje\nnosuch\ncollection\ny\n' true
 refused "an existing __paper_init branch" '__paper_init already exists' "${answers}y" \
     git branch __paper_init
+refused "a layout that is neither paper nor study" 'answer paper or study' \
+    $'thesis\n'"${doc_answers}y" true
+refused "a document named after a folder the study keeps" "'engine' is a folder the study's root keeps" \
+    $'study\nprotocol engine\n'"${doc_answers}y" true
+refused "a document name make cannot list" "'My' is not a document folder name" \
+    $'study\nMy Doc\n'"${doc_answers}y" true
+refused "a document named twice" "'protocol' is named twice" \
+    $'study\nprotocol protocol\n'"${doc_answers}y" true
 
 ############  Survived: a detached HEAD, and a git older than 2.42  #########
 
@@ -467,7 +478,7 @@ closing_names_root_files() {
         || fail "the closing message does not ask for Claude instructions"
 }
 
-study_answers="${answers}y"
+study_answers="${doc_answers}y"
 fresh_clone "$WORK/fresh-src"
 
 start "a document in a study repository"
@@ -598,6 +609,89 @@ fi
 grep -q 'git repository of its own' "$WORK/study-nested.log" || fail "the refusal does not say why"
 [[ "$(git -C "$s/manuscript" rev-parse HEAD; git -C "$s/manuscript" status --porcelain)" == "$before" ]] \
     || fail "a refused init changed the nested clone"
+
+############  A whole study  ###############################################
+
+# whole_study <dir> <answers>: a fresh clone laid out as a study by init.
+whole_study() {
+    fresh_clone "$1"
+    if ! run_init "$1" "$1.log" "$2"; then
+        fail "init exited non-zero"; sed 's/^/    /' "$1.log" >&2
+    fi
+}
+
+# The default documents, one journal answer each (protocol and analysis plan
+# none, the manuscript AJE, all three the defaults), and a title holding an &.
+start "a whole study"
+t="$WORK/whole"
+whole_study "$t" $'study\n\nRisk & outcome\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\n\n\n\nvancouver\ncollection\ny\n'
+want=$( { printf '%s\n' .claude/settings.json .github/workflows/build.yml .gitignore .gitmodules \
+              AI-USE.md CLAUDE.md Makefile README.md analysis/README.md engine results/README.md \
+              tests/check-repository.sh
+          for d in protocol analysis-plan manuscript; do
+              printf "$d/%s\n" Makefile checklists/.gitkeep figures/.gitkeep main.md paper.yml \
+                  references.bib tables/.gitkeep
+          done; } | LC_ALL=C sort)
+got=$(git -C "$t" ls-files | LC_ALL=C sort)
+[[ "$got" == "$want" ]] || { fail "the study does not hold exactly a study's files"; diff <(echo "$want") <(echo "$got") | sed 's/^/    /' >&2; }
+for d in protocol analysis-plan manuscript; do
+    [[ "$(cat "$t/$d/Makefile")" == "$(engine_makefile ../engine)" ]] \
+        || fail "$d/Makefile is not the engine's, with ENGINE := ../engine"
+    cmp -s "$t/$d/main.md" "$SRC/main.md" || fail "$d/main.md is not the template's skeleton"
+done
+for f in Makefile AI-USE.md .gitignore tests/check-repository.sh analysis/README.md results/README.md \
+         .github/workflows/build.yml; do
+    cmp -s "$t/$f" "$SRC/.template/study/$f" || fail "the study's $f is not the template's"
+done
+cmp -s "$t/.claude/settings.json" "$SRC/.template/study/claude-settings.json" \
+    || fail "the study's .claude/settings.json is not the template's"
+[[ -x "$t/tests/check-repository.sh" ]] || fail "tests/check-repository.sh is not executable"
+for d in protocol analysis-plan; do
+    [[ "$(yq -r '.build.journal' "$t/$d/paper.yml")" == "" ]] || fail "$d/ names a journal by default"
+done
+[[ "$(yq -r '.build.journal' "$t/manuscript/paper.yml")" == aje ]] || fail "manuscript/ does not default to aje"
+[[ "$(head -1 "$t/README.md")" == '# Risk & outcome' ]] || fail "the README's title is not the study's"
+listed="\`protocol/\`, \`analysis-plan/\` and \`manuscript/\`"
+grep -qF "$listed" "$t/README.md" || fail "the README does not list the documents"
+grep -qF "$listed" "$t/CLAUDE.md" || fail "CLAUDE.md does not list the documents"
+grep -q '{{' "$t/README.md" "$t/CLAUDE.md" && fail "a placeholder survives in the README or CLAUDE.md"
+awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$SRC/README.md" > "$WORK/whole.want"
+awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/whole.got"
+cmp -s "$WORK/whole.want" "$WORK/whole.got" || fail "the study's README does not carry the template's syntax table"
+[[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
+[[ "$(git -C "$t" for-each-ref --format='%(refname)' refs)" == refs/heads/main ]] || fail "refs besides main survive"
+[[ -z "$(git -C "$t" remote)" ]] || fail "the template's origin survives"
+check "make docs fails in the study" make -C "$t" docs
+check "make lint fails in the study" make -C "$t" lint
+check "the study's repository check fails" make -C "$t" check-repository
+check "make check at the study's root did not run the engine's suite" suite_ran "$t"
+check "make -C manuscript submit fails" make -C "$t/manuscript" submit
+make -C "$t/protocol" submit >/dev/null 2>&1 && fail "make -C protocol submit packaged a document with no journal"
+[[ -z "$(git -C "$t" status --porcelain)" ]] || fail "building left the study's tree dirty"
+c="$WORK/whole-coauthor"
+git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
+check "make docs fails in a co-author's clone of the study" make -C "$c" docs
+
+start "a document added to a study init made"
+copy_template "$t" letter
+if ! (make -C "$t/letter" init <<< $'Letter\nShort\nName\ne\no\nAff\nnone\nvancouver\ncollection\n' >"$WORK/letter.log" 2>&1); then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/letter.log" >&2
+fi
+doc_files_are "$t/letter"
+# Captured first: grep -q stops reading at its match, and under pipefail the
+# writer's broken pipe would fail the check.
+study_help=$(make -C "$t" help 2>&1)
+grep -q 'analysis-plan letter manuscript protocol' <<< "$study_help" \
+    || fail "make help at the study's root does not list the new document"
+check "make letter fails at the study's root" make -C "$t" letter
+
+start "a study with documents of its own"
+t="$WORK/whole-own"
+whole_study "$t" $'study\nprotocol letter\nTitle\nShort\nName\ne\no\nAff\n\n\nvancouver\ncollection\ny\n'
+[[ "$(find "$t" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')" \
+       == 'analysis engine letter protocol results tests ' ]] \
+    || fail "the study's folders are not the documents named and the study's own"
+grep -qF "\`protocol/\` and \`letter/\`" "$t/README.md" || fail "the README does not list the documents named"
 
 echo
 if [[ $failures -gt 0 ]]; then

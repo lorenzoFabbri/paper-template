@@ -230,29 +230,73 @@ keys_of() {
     printf '%s' "${out% }"
 }
 
+# A journal answer is a profile in the engine or `none`. A protocol or an
+# analysis plan goes to a data holder and an ethics committee, not to a
+# journal: its key is written empty, every target but `make submit` builds
+# without one, and `make submit` says why it refuses. Unchecked, a wrong key
+# surfaces two builds later as a packaging error.
+journal_key() {
+    local answer="$1"
+    [[ "$answer" == none ]] && return 0
+    [[ -f "$engine_dir/styles/submission-rules/$answer.yml" ]] || die "no journal profile '$answer'.
+       Available: $(keys_of "$engine_dir"/styles/submission-rules/*.yml), or none"
+    printf '%s' "$answer"
+}
+
 echo "Setting up your paper. Press enter to accept a default."
 echo
+
+# At the root of its own repository, the clone becomes either one paper or a
+# whole study: a folder per document, each with its own paper.yml and main.md,
+# sharing the engine at the root, beside the study's code and checked results.
+# A document folder inside a study is neither question's business.
+layout=paper
+docs=()
+if [[ $study -eq 0 ]]; then
+    layout=$(ask "Lay out a paper or a study" "paper")
+    [[ "$layout" == paper || "$layout" == study ]] || die "answer paper or study, not '$layout'."
+fi
+if [[ "$layout" == study ]]; then
+    # read -a rather than an unquoted expansion, so a name cannot glob.
+    read -r -a docs <<< "$(ask "Documents, one folder each" "protocol analysis-plan manuscript")"
+    [[ ${#docs[@]} -gt 0 ]] || die "a study needs at least one document."
+    for d in "${docs[@]}"; do
+        # A name make can list (study.mk splits the folders on whitespace) and
+        # none the study's root already uses for something else.
+        [[ "$d" =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
+            || die "'$d' is not a document folder name: lower-case letters, digits, - and _ only."
+        case "$d" in
+            engine|analysis|results|tests|figures|tables|checklists|build|data|output)
+                die "'$d' is a folder the study's root keeps for something else." ;;
+        esac
+        [[ "$(printf '%s\n' "${docs[@]}" | grep -cxF "$d")" -eq 1 ]] || die "'$d' is named twice."
+    done
+fi
+
 title=$(ask "Title" "Untitled manuscript")
 short_title=$(ask "Short title" "Untitled")
 author_name=$(ask "First author")
 author_email=$(ask "First author email")
 author_orcid=$(ask "First author ORCID")
 institute=$(ask "Affiliation")
-journal=$(ask "Target journal key, or none" "aje")
+# One journal per document; only a study's manuscript is offered one by default.
+journals=()
+if [[ "$layout" == study ]]; then
+    for d in "${docs[@]}"; do
+        default=none
+        [[ "$d" == manuscript ]] && default=aje
+        # Assigned first, so that set -e sees journal_key's refusal.
+        key=$(journal_key "$(ask "Target journal key for $d/, or none" "$default")")
+        journals+=("$key")
+    done
+else
+    journal=$(journal_key "$(ask "Target journal key, or none" "aje")")
+fi
 csl=$(ask "Citation style" "vancouver")
 collection=$(ask "Zotero collection path")
 
-# A protocol or an analysis plan goes to a data holder and an ethics
-# committee, not to a journal. Its key is written empty, every target but
-# `make submit` builds without one, and `make submit` says why it refuses.
-if [[ "$journal" == none ]]; then
-    journal=""
-fi
-
-# Both name a file in the engine. Unchecked, a wrong answer surfaces two builds
-# later as a packaging error or a silently reformatted bibliography.
-[[ -z "$journal" || -f "$engine_dir/styles/submission-rules/$journal.yml" ]] || die "no journal profile '$journal'.
-       Available: $(keys_of "$engine_dir"/styles/submission-rules/*.yml), or none"
+# The style names a file in the engine; a wrong one would silently reformat
+# the bibliography.
 [[ -f "$engine_dir/styles/$csl.csl" ]] || die "no citation style '$csl'.
        Available: $(keys_of "$engine_dir"/styles/*.csl)"
 
@@ -292,7 +336,7 @@ keywords: []
 build:
   # A file in engine/styles/submission-rules/, which \`make submit\` packages
   # for. Empty for a document no journal receives; \`make submit\` then refuses.
-  journal: $(yq_quote "$journal")
+  journal: $(yq_quote "$1")
 
   # Reporting checklists \`make submit\` puts in the bundle, each a file in
   # checklists/ named after it, such as checklists/strobe.pdf. Replaces the
@@ -326,7 +370,15 @@ build:
     references: ~
 YAML
 }
-new_paper_yml=$(print_paper_yml)
+# A paper's paper.yml, or one per document of a study, in the order of docs.
+paper_ymls=()
+if [[ "$layout" == study ]]; then
+    for i in "${!docs[@]}"; do
+        paper_ymls+=("$(print_paper_yml "${journals[$i]}")")
+    done
+else
+    new_paper_yml=$(print_paper_yml "$journal")
+fi
 
 if [[ $study -eq 1 ]]; then
     # A study document keeps no README, so the closing message links the
@@ -364,6 +416,33 @@ git clone --recurse-submodules $origin_url
     [[ -n "$syntax_table" ]] || die "README.md holds no '| To write | Use |' table to carry into the paper's README."
 fi
 
+# The README sections a paper and a study share, each printed by a function so
+# that both READMEs carry one text. The syntax table is the template README's.
+print_writing() {
+    printf '%s\n' "$syntax_table"
+    cat <<'MARKDOWN'
+
+Figures go in `figures/` and are referenced by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
+
+A number the analysis produced is written as a pointer, never typed: `[primary.rr]{.result digits=2}` prints the value the results file holds under `primary.rr`, rounded to two decimal places as R's `formatC(format = "f")` and `sprintf` round it. The file is one JSON object of unrounded numbers that the analysis exports, and a key is a dotted path into it. `paper.yml` names it as `build.results-file`, relative to the folder `paper.yml` is in, and `build.results-big-mark` optionally sets a thousands separator; both are there, commented out. `engine/README.md`, under "Numbers from the analysis", says how to write the file from R.
+MARKDOWN
+}
+print_stops() {
+    cat <<'MARKDOWN'
+Every build stops rather than print a number it cannot trace: when a result span's key resolves to nothing in the results file, when its `digits` is missing or is not a whole number from 0 to 99, when the value is not a number, when the results file cannot be read or is not a JSON object, and when `main.md` holds result spans but `paper.yml` names no results file. Each problem is reported with its line in `main.md` when that line can be found. A document that names a results file but holds no result span builds whether or not the file exists yet.
+MARKDOWN
+}
+print_revision() {
+    cat <<'MARKDOWN'
+`make docx-live` builds a DOCX whose citations are real Zotero fields rather than formatted text, so co-authors can add and refresh references in Word. It needs Zotero running with Better BibTeX. Before the first Refresh, install the engine's copy of the citation style in Zotero once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names. Without it, Zotero downloads a style of the same id from zotero.org on the first Refresh, without asking, and opening the document preferences first does not prevent that.
+MARKDOWN
+}
+print_requirements() {
+    cat <<'MARKDOWN'
+pandoc, pandoc-crossref, [yq](https://github.com/mikefarah/yq) (mikefarah's, v4; Debian and Ubuntu ship a different program under that name), typst for `make pdf`, pdftotext from poppler, unzip, curl and python3. Nothing needs installing with pip. `make lint` uses uvx, which fetches its linters from PyPI. `make docx-live` and `make bib` need Zotero with Better BibTeX.
+MARKDOWN
+}
+
 # The title is printed, not interpolated: an unquoted heredoc would execute a
 # backtick and substitute a $ in someone's title.
 print_readme() {
@@ -377,12 +456,8 @@ Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is suppleme
 Metadata and settings (title, authors, affiliations, target journal, citation style, and the results file reported numbers are read from) live in `paper.yml`, and nowhere else.
 
 MARKDOWN
-    printf '%s\n' "$syntax_table"
+    print_writing
     cat <<'MARKDOWN'
-
-Figures go in `figures/` and are referenced by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Numbering is automatic: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves because both builds see the whole manuscript.
-
-A number the analysis produced is written as a pointer, never typed: `[primary.rr]{.result digits=2}` prints the value the results file holds under `primary.rr`, rounded to two decimal places as R's `formatC(format = "f")` and `sprintf` round it. The file is one JSON object of unrounded numbers that the analysis exports, and a key is a dotted path into it. `paper.yml` names it as `build.results-file`, relative to the folder `paper.yml` is in, and `build.results-big-mark` optionally sets a thousands separator; both are there, commented out. `engine/README.md`, under "Numbers from the analysis", says how to write the file from R.
 
 ## Building
 
@@ -398,11 +473,11 @@ make clean      # remove build/
 
 Outputs land in `build/`, which is not tracked.
 
-Every build stops rather than print a number it cannot trace: when a result span's key resolves to nothing in the results file, when its `digits` is missing or is not a whole number from 0 to 99, when the value is not a number, when the results file cannot be read or is not a JSON object, and when `main.md` holds result spans but `paper.yml` names no results file. Each problem is reported with its line in `main.md` when that line can be found. A document that names a results file but holds no result span builds whether or not the file exists yet.
-
-## Revision
-
-`make docx-live` builds a DOCX whose citations are real Zotero fields rather than formatted text, so co-authors can add and refresh references in Word. It needs Zotero running with Better BibTeX. Before the first Refresh, install the engine's copy of the citation style in Zotero once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names. Without it, Zotero downloads a style of the same id from zotero.org on the first Refresh, without asking, and opening the document preferences first does not prevent that.
+MARKDOWN
+    print_stops
+    printf '\n## Revision\n\n'
+    print_revision
+    cat <<'MARKDOWN'
 
 ## The engine
 
@@ -426,8 +501,29 @@ git add engine && git commit -m "Engine $(git -C engine describe --tags)"
 
 ## Requirements
 
-pandoc, pandoc-crossref, [yq](https://github.com/mikefarah/yq) (mikefarah's, v4; Debian and Ubuntu ship a different program under that name), typst for `make pdf`, pdftotext from poppler, unzip, curl and python3. Nothing needs installing with pip. `make lint` uses uvx, which fetches its linters from PyPI. `make docx-live` and `make bib` need Zotero with Better BibTeX.
 MARKDOWN
+    print_requirements
+}
+
+# A study's README and CLAUDE.md are files in .template/study/ with
+# placeholders: a line that is only {{WRITING}}, {{STOPS}}, {{REVISION}} or
+# {{REQUIREMENTS}} becomes that shared section, and {{TITLE}} and {{DOCUMENTS}}
+# are replaced where they stand. The replacement is quoted, so an & in a title
+# is printed as itself.
+fill_study_file() {
+    local line
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            '{{WRITING}}') print_writing ;;
+            '{{STOPS}}') print_stops ;;
+            '{{REVISION}}') print_revision ;;
+            '{{REQUIREMENTS}}') print_requirements ;;
+            *)
+                line=${line//'{{TITLE}}'/"$title"}
+                line=${line//'{{DOCUMENTS}}'/"$docs_md"}
+                printf '%s\n' "$line" ;;
+        esac
+    done < "$1"
 }
 
 # A document's Makefile is the five lines the engine's document.mk documents:
@@ -436,7 +532,7 @@ MARKDOWN
 # hold no space, since make splits `include` on whitespace; a relative path
 # from a folder of the study to its root is only ../ segments.
 print_makefile() {
-    printf 'ENGINE := %s\n' "$engine_rel"
+    printf 'ENGINE := %s\n' "$1"
     cat <<'MAKE'
 ifeq ($(wildcard $(ENGINE)/document.mk),)
 $(error $(ENGINE)/ is empty: the engine is a git submodule. Run: git submodule update --init)
@@ -444,7 +540,7 @@ endif
 include $(ENGINE)/document.mk
 MAKE
 }
-new_makefile=$(print_makefile)
+new_makefile=$(print_makefile "$engine_rel")
 
 # The template's CLAUDE.md is about developing the template. The paper gets a
 # short one about writing it, and no .claude/settings.json, which a session
@@ -464,7 +560,24 @@ This repository is one paper, written in Markdown and built by manuscript-engine
 - `make bib` rewrites `references.bib` from Zotero, and `make docx-live` needs Zotero running. Both reach Zotero on 127.0.0.1:23119; no other target uses the network.
 MARKDOWN
 }
-if [[ $study -eq 0 ]]; then
+study_src="$ROOT/.template/study"
+if [[ "$layout" == study ]]; then
+    # The folders as the README and CLAUDE.md name them: `a/`, `b/` and `c/`.
+    docs_md=""
+    for i in "${!docs[@]}"; do
+        if [[ $i -eq 0 ]]; then sep=""
+        elif [[ $i -eq $((${#docs[@]} - 1)) ]]; then sep=" and "
+        else sep=", "; fi
+        docs_md+="$sep\`${docs[$i]}/\`"
+    done
+    new_readme=$(fill_study_file "$study_src/README.md")
+    new_claude_md=$(fill_study_file "$study_src/CLAUDE.md")
+    if grep -q '{{' <<< "$new_readme$new_claude_md"; then
+        die "a placeholder in .template/study/ was left unfilled."
+    fi
+    # Every document's Makefile names the engine one level up.
+    doc_makefile=$(print_makefile ../engine)
+elif [[ $study -eq 0 ]]; then
     new_readme=$(print_readme)
     new_claude_md=$(print_claude_md)
 fi
@@ -475,30 +588,59 @@ trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
       echo "[init]        git -C \"$ROOT\" checkout HEAD -- ." >&2
       [[ $study -eq 1 ]] && echo "[init]        or, if the template was never committed here, copy it in again." >&2' ERR
 
-# Written in place rather than moved over, so each file keeps its mode.
-printf '%s\n' "$new_paper_yml" > "$ROOT/paper.yml"
-printf '%s\n' "$new_makefile" > "$ROOT/Makefile"
-
-if [[ $study -eq 1 ]]; then
-    # The study keeps one README, CLAUDE.md, LICENSE and .gitignore at its root
-    # for every document; a copy in each folder would drift from the others.
-    # Its .gitmodules records its one engine, while the template's names a
-    # submodule at <folder>/engine that a study document never has, and the
-    # template's empty engine/ is what phase 0 found nothing in.
-    rm -f "$ROOT/README.md" "$ROOT/CLAUDE.md" "$ROOT/LICENSE" "$ROOT/.gitignore" "$ROOT/.gitmodules"
-    if [[ -d "$ROOT/engine" ]]; then
-        rmdir "$ROOT/engine"
-    fi
-else
+if [[ "$layout" == study ]]; then
+    # Each document starts from the template's own skeleton: its main.md, an
+    # empty references.bib and the empty figures/, tables/ and checklists/.
+    for i in "${!docs[@]}"; do
+        d="$ROOT/${docs[$i]}"
+        mkdir -p "$d/figures" "$d/tables" "$d/checklists"
+        printf '%s\n' "${paper_ymls[$i]}" > "$d/paper.yml"
+        printf '%s\n' "$doc_makefile" > "$d/Makefile"
+        cp "$ROOT/main.md" "$ROOT/references.bib" "$d/"
+        for f in figures tables checklists; do
+            cp "$ROOT/$f/.gitkeep" "$d/$f/.gitkeep"
+        done
+    done
+    # The paper's files at the root move into the documents, and the root
+    # keeps no LICENSE: the study's own work is not the template's to license.
+    rm -rf "$ROOT/paper.yml" "$ROOT/main.md" "$ROOT/references.bib" "$ROOT/LICENSE" \
+        "$ROOT/figures" "$ROOT/tables" "$ROOT/checklists" \
+        "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
     printf '%s\n' "$new_readme" > "$ROOT/README.md"
     printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
-fi
+    mkdir -p "$ROOT/.claude" "$ROOT/.github/workflows" "$ROOT/tests" "$ROOT/analysis" "$ROOT/results"
+    # -p keeps check-repository.sh executable.
+    for f in Makefile AI-USE.md .gitignore tests/check-repository.sh \
+             analysis/README.md results/README.md .github/workflows/build.yml; do
+        cp -p "$study_src/$f" "$ROOT/$f"
+    done
+    cp -p "$study_src/claude-settings.json" "$ROOT/.claude/settings.json"
+else
+    # Written in place rather than moved over, so each file keeps its mode.
+    printf '%s\n' "$new_paper_yml" > "$ROOT/paper.yml"
+    printf '%s\n' "$new_makefile" > "$ROOT/Makefile"
 
-# .github goes too: the workflow tests the template — that `make init` exists
-# and that no example content survives — and a paper has neither. Left behind,
-# it fails on the paper's first push, asserting a target this script just
-# removed. A paper that wants CI wants a different one.
-rm -rf "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
+    if [[ $study -eq 1 ]]; then
+        # The study keeps one README, CLAUDE.md, LICENSE and .gitignore at its
+        # root for every document; a copy in each folder would drift from the
+        # others. Its .gitmodules records its one engine, while the template's
+        # names a submodule at <folder>/engine that a study document never has,
+        # and the template's empty engine/ is what phase 0 found nothing in.
+        rm -f "$ROOT/README.md" "$ROOT/CLAUDE.md" "$ROOT/LICENSE" "$ROOT/.gitignore" "$ROOT/.gitmodules"
+        if [[ -d "$ROOT/engine" ]]; then
+            rmdir "$ROOT/engine"
+        fi
+    else
+        printf '%s\n' "$new_readme" > "$ROOT/README.md"
+        printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
+    fi
+
+    # .github goes too: the workflow tests the template, that `make init`
+    # exists and that no example content survives, and a paper has neither.
+    # Left behind, it would fail on the paper's first push. A paper that wants
+    # CI wants a different one.
+    rm -rf "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
+fi
 
 # Last, and never anything under engine/: deleting a file the engine tracks
 # would leave the submodule permanently modified in every clone. Bash keeps
@@ -507,17 +649,26 @@ rm -rf "$ROOT/.template"
 trap - ERR
 
 echo
-echo "  wrote    paper.yml"
-if [[ $study -eq 0 ]]; then
-    echo "  wrote    README.md"
-    echo "  wrote    CLAUDE.md, about writing this paper"
-fi
-echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
-echo "  wrote    Makefile, which includes the engine's document.mk"
-if [[ $study -eq 1 ]]; then
-    echo "  removed  README.md CLAUDE.md LICENSE .gitignore, which the study keeps once at its root"
-    echo "  removed  this folder's .gitmodules and empty engine/"
-    echo "  set      ENGINE := $engine_rel in the Makefile"
+if [[ "$layout" == study ]]; then
+    for d in "${docs[@]}"; do
+        echo "  wrote    $d/: paper.yml, main.md, Makefile, references.bib, figures/ tables/ checklists/"
+    done
+    echo "  wrote    README.md CLAUDE.md AI-USE.md Makefile .gitignore .claude/settings.json"
+    echo "  wrote    tests/check-repository.sh analysis/ results/ .github/workflows/build.yml"
+    echo "  removed  the paper's files at the root, LICENSE CHANGELOG.md .template/"
+else
+    echo "  wrote    paper.yml"
+    if [[ $study -eq 0 ]]; then
+        echo "  wrote    README.md"
+        echo "  wrote    CLAUDE.md, about writing this paper"
+    fi
+    echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
+    echo "  wrote    Makefile, which includes the engine's document.mk"
+    if [[ $study -eq 1 ]]; then
+        echo "  removed  README.md CLAUDE.md LICENSE .gitignore, which the study keeps once at its root"
+        echo "  removed  this folder's .gitmodules and empty engine/"
+        echo "  set      ENGINE := $engine_rel in the Makefile"
+    fi
 fi
 echo "  kept     $engine_name at $(git -C "$engine_dir" describe --tags 2>/dev/null || echo 'its pinned commit')"
 
@@ -553,7 +704,16 @@ if [[ $in_git -eq 1 ]]; then
         # A newly added, globally ignored paper file would be missing from the
         # paper's only commit and say nothing. Checked while that commit is
         # still undoable.
-        for f in paper.yml main.md references.bib Makefile .gitmodules; do
+        must_commit=(Makefile .gitmodules)
+        if [[ "$layout" == study ]]; then
+            must_commit+=(.gitignore .claude/settings.json tests/check-repository.sh)
+            for d in "${docs[@]}"; do
+                must_commit+=("$d/paper.yml" "$d/main.md" "$d/references.bib" "$d/Makefile")
+            done
+        else
+            must_commit+=(paper.yml main.md references.bib)
+        fi
+        for f in "${must_commit[@]}"; do
             git -C "$ROOT" ls-files --error-unmatch "$f" >/dev/null 2>&1 \
                 || die "$f did not reach the commit. Check core.excludesfile."
         done
@@ -638,6 +798,9 @@ if [[ $study -eq 1 ]]; then
     echo "               git add $rel && git commit"
     echo
     echo "Next: write $rel/main.md, then 'make -C $rel docx'."
+elif [[ "$layout" == study ]]; then
+    echo
+    echo "Next: write each document's main.md, then 'make docs'."
 else
     echo
     echo "Next: write main.md, then 'make docx'."
