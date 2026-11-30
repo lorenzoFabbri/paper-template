@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The jobs read the repository and nothing else; they need no secret.
+permissions:
+  contents: read
+
 jobs:
   # The paper as a co-author receives it: cloned with submodules, built end to
   # end on a machine that is not the author's.
@@ -15,37 +19,48 @@ jobs:
       # test-init clones both from this checkout, and init refuses an engine
       # pin no branch or tag of the clone holds, or a template tag no branch
       # contains.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
           fetch-depth: 0
+          # Nothing here pushes, so the token is not left in .git/config.
+          persist-credentials: false
 
       # The pair in engine/tests/papers/TOOLING, as the engine's CI installs
       # it, so make check compares with renderings made by the same pandoc.
       # The crossref tag is v0.3.26b because v0.3.26 was built against an
       # older pandoc. Downloads go to the runner's temporary directory,
       # because make test-init copies the checkout's untracked files into
-      # the papers it makes and checks that they hold nothing else.
+      # the papers it makes and checks that they hold nothing else. Every
+      # download is checked against the SHA-256 digest its GitHub release
+      # publishes, so a replaced asset fails here instead of running.
       - name: Install pandoc and pandoc-crossref
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           curl -fsSL -o pandoc.deb \
             https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
-          sudo dpkg -i pandoc.deb
           curl -fsSL -o crossref.tar.xz \
             https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.26b/pandoc-crossref-Linux-X64.tar.xz
+          sha256sum -c - <<'SUMS'
+          dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915  pandoc.deb
+          4ba5c4b2e265a72f6f7eff490d7e4f17dbffd0e24be8fad45121b060f91aa8c9  crossref.tar.xz
+          SUMS
+          sudo dpkg -i pandoc.deb
           tar -xJf crossref.tar.xz pandoc-crossref
           sudo install -m 0755 pandoc-crossref /usr/local/bin/pandoc-crossref
 
       # Not `apt install yq`: that is a different program, and the engine
-      # refuses it by name.
+      # refuses it by name. The digest is the SHA-256 column of the release's
+      # checksums file, since this release publishes none of its own.
       - name: Install mikefarah/yq
         run: |
           set -euo pipefail
-          sudo curl -fsSL -o /usr/local/bin/yq \
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o yq \
             https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
-          sudo chmod 0755 /usr/local/bin/yq
+          echo "a2c097180dd884a8d50c956ee16a9cec070f30a7947cf4ebf87d5f36213e9ed7  yq" | sha256sum -c -
+          sudo install -m 0755 yq /usr/local/bin/yq
 
       - name: Install typst
         run: |
@@ -53,13 +68,16 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -fsSL -o typst.tar.xz \
             https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
+          echo "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c  typst.tar.xz" | sha256sum -c -
           tar -xJf typst.tar.xz --strip-components=1 typst-x86_64-unknown-linux-musl/typst
           sudo install -m 0755 typst /usr/local/bin/typst
 
       - name: Install poppler-utils
-        run: sudo apt-get install -y --no-install-recommends poppler-utils
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
       - name: Engine pin
         run: |
@@ -106,7 +124,9 @@ jobs:
   without-submodules:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Every engine-dependent target refuses, clearly
         run: |

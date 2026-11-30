@@ -6,6 +6,7 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
 ## Unreleased
 
+- CI pins `actions/checkout` and `astral-sh/setup-uv` by commit rather than by a movable major tag, runs with read-only repository permissions, leaves no token in the checkout's git configuration, and checks pandoc, pandoc-crossref, yq and typst against the SHA-256 digests their releases publish before installing them. It also runs `apt-get update` before installing poppler.
 - `make test-init` runs every commit it makes, init's own included, unsigned and without hooks. Init's commit used the developer's global settings, so with commits signed through an agent that was locked, every case that replaces the history failed at once; one run reported ten failed checks for that reason. A new case makes signing fail on purpose and checks that init exits with the checkout that restores the template, and that running it leaves the history, refs, origin and files as they were.
 - CI downloads pandoc, pandoc-crossref and typst into the runner's temporary directory. It used to download them into the checkout, and `make test-init`, which copies the checkout's untracked files into the papers it makes and checks that they hold nothing else, failed on every run from 1.1.1 on.
 
