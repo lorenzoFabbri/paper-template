@@ -294,6 +294,11 @@ build:
   # for. Empty for a document no journal receives; \`make submit\` then refuses.
   journal: $(yq_quote "$journal")
 
+  # Reporting checklists \`make submit\` puts in the bundle, each a file in
+  # checklists/ named after it, such as checklists/strobe.pdf. Replaces the
+  # journal profile's list, because which apply depends on the study's design.
+  # checklists: [strobe, record]
+
   # A file in engine/styles/. Under a numeric style, such as vancouver, ama or
   # nature, an author named in the text is written \`Name et al. [@key]\`, and
   # the build stops on \`@key\` in running text, which only an author-date

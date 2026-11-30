@@ -53,7 +53,7 @@ Engine 3.4.0 is the first release that serves this layout directly. Its own suit
 
 Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.
 
-Metadata and settings live in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, citation style, Zotero collection, and the results file reported numbers are read from. Change the title there and every output follows.
+Metadata and settings live in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, reporting checklists, citation style, Zotero collection, and the results file reported numbers are read from. Change the title there and every output follows.
 
 `main.md` starts as an empty abstract block, the section headings, a References heading over the empty div the reference list fills, and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
 
@@ -150,6 +150,13 @@ build:
 ```
 
 `engine/styles/submission-rules/` holds one file per journal, describing what the journal wants each file **called** and what it requires alongside the manuscript. Each carries a `verified` flag and the URL it was read from; packaging against an unverified profile warns.
+
+A profile also names the reporting checklists the journal's usual article needs, but which apply depends on the study's design, so `paper.yml` can name them instead, and its list replaces the profile's. `make submit` then says which list it used beside the profile's, and expects each checklist as a file in `checklists/` named after it, such as `checklists/strobe.pdf`:
+
+```yaml
+build:
+  checklists: [strobe, record]
+```
 
 ## The engine
 

@@ -443,6 +443,25 @@ check "make -C protocol pdf fails in a co-author's clone" make -C "$c/protocol" 
 
 # The settings init writes commented out must work once uncommented, with the
 # results beside the documents as the comment's own example path puts them.
+# The checklists setting init writes commented out must replace the journal
+# profile's list once uncommented: AJE's profile names none.
+start "a document names its own reporting checklists"
+m="$c/manuscript"
+sed 's|^  # checklists: |  checklists: |' "$m/paper.yml" > "$WORK/checklists.yml" && cat "$WORK/checklists.yml" > "$m/paper.yml"
+grep -qx '  checklists: \[strobe, record\]' "$m/paper.yml" \
+    || fail "the paper.yml init writes has no commented-out checklists to uncomment"
+printf 'STROBE\n' > "$m/checklists/strobe.md"
+printf 'RECORD\n' > "$m/checklists/record.md"
+if make -C "$m" submit >"$WORK/checklists.log" 2>&1; then
+    grep -q 'checklists from paper.yml: strobe, record' "$WORK/checklists.log" \
+        || fail "make submit does not say it used the checklists from paper.yml"
+    unzip -l "$m/build/submission-aje.zip" | grep -q 'record-checklist\.md' \
+        || fail "the bundle does not hold the RECORD checklist paper.yml names"
+else
+    fail "make submit fails with checklists named in paper.yml"; sed 's/^/    /' "$WORK/checklists.log" >&2
+fi
+rm -rf "$m/build" "$m/checklists/strobe.md" "$m/checklists/record.md"
+
 start "a document fills its numbers from the study's results file"
 m="$c/manuscript"
 mkdir -p "$c/results"
