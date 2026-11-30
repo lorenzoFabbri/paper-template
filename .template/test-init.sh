@@ -697,6 +697,15 @@ if (cd "$s/manuscript" && ./.template/init-paper.sh "$s/manuscript" <<< "$study_
     fail "init did not refuse"
 fi
 grep -q 'git repository of its own' "$WORK/study-nested.log" || fail "the refusal does not say why"
+
+# A co-author's clone of the study made without --recurse-submodules records
+# the engine but has not checked it out.
+start "refuses: a clone of the template inside a study whose engine is not checked out"
+git -C "$s" submodule deinit -q -f engine
+if (cd "$s/manuscript" && ./.template/init-paper.sh "$s/manuscript" <<< "$study_answers" >"$WORK/study-nested2.log" 2>&1); then
+    fail "init did not refuse"
+fi
+grep -q 'git repository of its own' "$WORK/study-nested2.log" || { fail "the refusal does not say why"; sed 's/^/    /' "$WORK/study-nested2.log" >&2; }
 [[ "$(git -C "$s/manuscript" rev-parse HEAD; git -C "$s/manuscript" status --porcelain)" == "$before" ]] \
     || fail "a refused init changed the nested clone"
 

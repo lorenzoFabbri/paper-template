@@ -68,9 +68,12 @@ if [[ -n "$_top" && "$_top" != "$ROOT" ]]; then
     study=1
 elif [[ -n "$_top" ]]; then
     # A clone of the template inside a study is a repository of its own, which
-    # the study would carry as an embedded repository rather than as files.
+    # the study would carry as an embedded repository rather than as files. The
+    # study is known by its engine, checked out or only recorded, as in a
+    # co-author's clone made without --recurse-submodules.
     _outer=$(git -C "$ROOT/.." rev-parse --show-toplevel 2>/dev/null || true)
-    if [[ -n "$_outer" && -f "$_outer/engine/run-pipeline.sh" ]]; then
+    if [[ -n "$_outer" ]] && { [[ -f "$_outer/engine/run-pipeline.sh" ]] ||
+           git -C "$_outer" ls-files --stage -- engine | grep '^160000 ' >/dev/null; }; then
         die "$ROOT is a git repository of its own, inside the study repository $_outer.
        Copy the template into the study without its .git (README.md, 'Start a document in
        a study repository'), then run init again."
