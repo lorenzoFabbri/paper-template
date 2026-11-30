@@ -15,7 +15,7 @@ Every folder at the root that holds a `paper.yml` is one document, written in Ma
 
 - Prose is in the folder's `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
 - The authoring syntax (citations, figures, tables, section references, the reference list, the supplement boundary, checklist anchors, Word styles, notes to co-authors, result spans) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
-- The folder's `paper.yml` is its only settings file: title, authors, affiliations, journal, citation style, Zotero collection, results file and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
+- The folder's `paper.yml` is its only settings file: title, authors, affiliations, journal, citation style, Zotero collection, results file and the journal's limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
 - `engine/` is a git submodule of manuscript-engine pinned to a tagged release and shared by every document. Never edit, add or delete anything under it; a change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.
 - Run a document's targets from the root as `make -C <folder> <target>`: `docx`, `pdf`, `submit`, `lint` and `clean`; `make docs` builds every document. Outputs go to the folder's `build/`, which is not tracked.
 - `make bib` rewrites the folder's `references.bib` from Zotero, and `make docx-live` needs Zotero running. Both reach Zotero on 127.0.0.1:23119, and `make lint` fetches its pinned linter with uvx; no other target uses the network.
