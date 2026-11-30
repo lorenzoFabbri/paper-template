@@ -238,14 +238,21 @@ author_name=$(ask "First author")
 author_email=$(ask "First author email")
 author_orcid=$(ask "First author ORCID")
 institute=$(ask "Affiliation")
-journal=$(ask "Target journal key" "aje")
+journal=$(ask "Target journal key, or none" "aje")
 csl=$(ask "Citation style" "vancouver")
 collection=$(ask "Zotero collection path")
 
+# A protocol or an analysis plan goes to a data holder and an ethics
+# committee, not to a journal. Its key is written empty, every target but
+# `make submit` builds without one, and `make submit` says why it refuses.
+if [[ "$journal" == none ]]; then
+    journal=""
+fi
+
 # Both name a file in the engine. Unchecked, a wrong answer surfaces two builds
 # later as a packaging error or a silently reformatted bibliography.
-[[ -f "$engine_dir/styles/submission-rules/$journal.yml" ]] || die "no journal profile '$journal'.
-       Available: $(keys_of "$engine_dir"/styles/submission-rules/*.yml)"
+[[ -z "$journal" || -f "$engine_dir/styles/submission-rules/$journal.yml" ]] || die "no journal profile '$journal'.
+       Available: $(keys_of "$engine_dir"/styles/submission-rules/*.yml), or none"
 [[ -f "$engine_dir/styles/$csl.csl" ]] || die "no citation style '$csl'.
        Available: $(keys_of "$engine_dir"/styles/*.csl)"
 
@@ -283,6 +290,8 @@ institute:
 keywords: []
 
 build:
+  # A file in engine/styles/submission-rules/, which \`make submit\` packages
+  # for. Empty for a document no journal receives; \`make submit\` then refuses.
   journal: $(yq_quote "$journal")
   csl: $(yq_quote "$csl")
   typst-theme: "default"

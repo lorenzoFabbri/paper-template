@@ -41,7 +41,8 @@ keywords: []
 
 build:
   # Journal key → engine/styles/submission-rules/<journal>.yml. Drives
-  # `make submit`: file naming and required checklists.
+  # `make submit`: file naming and required checklists. Empty for a document
+  # no journal receives, such as a protocol; `make submit` then refuses.
   journal: aje
 
   # Citation style → engine/styles/<csl>.csl.

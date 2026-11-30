@@ -14,7 +14,7 @@ make init
 
 `--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target that needs the engine says so rather than failing obscurely — `make help` and `make clean` do not need it and still work — and `git submodule update --init` fixes it.
 
-`make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal, citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
+`make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
 
 ## Start a document in a study repository
 
@@ -36,6 +36,8 @@ git add manuscript && git commit -m "Start the manuscript"
 ```
 
 Init sees that `manuscript/` is a subdirectory of an existing repository and acts on that folder alone. It asks the same nine questions, writes `paper.yml`, and points the Makefile's `ENGINE` line at `../engine`. The folder then holds only what belongs to this one document: `paper.yml`, `main.md`, the `Makefile`, `references.bib`, and the `figures/`, `tables/` and `checklists/` folders. Init deletes the template's `README.md`, `CLAUDE.md`, `LICENSE`, `.gitignore` and `.gitmodules` from the folder, and its empty `engine/`, because the study keeps one of each for all its documents and a copy in every folder would drift from the others. It never touches the study's history, index or top-level files, never adds a submodule, and leaves the commit to you. It refuses, before writing anything, when the study has no initialised `engine/` at its root, and when `manuscript/` still holds the template's `.git`.
+
+A protocol or an analysis plan goes to a data holder and an ethics committee rather than to a journal, so answer the journal question with `none`. Init then writes `journal: ""` in its `paper.yml`. Every target builds as usual except `make submit`, which refuses with a message saying the document names no journal; set `build.journal` later if the document is ever submitted.
 
 Because init writes nothing at the study's root, the root has to provide three files that every document relies on. Init lists them when it finishes; write each once, and they cover every document you add later:
 

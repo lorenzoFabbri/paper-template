@@ -370,7 +370,9 @@ check "make -C manuscript check did not run the engine's suite" suite_ran "$s/ma
 
 start "a second document shares the study's engine"
 copy_template "$s" protocol
-if ! (make -C "$s/protocol" init <<< "$study_answers" >"$WORK/study2.log" 2>&1); then
+# A protocol goes to no journal.
+protocol_answers=$'Title\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\nnone\nvancouver\ncollection\ny\n'
+if ! (make -C "$s/protocol" init <<< "$protocol_answers" >"$WORK/study2.log" 2>&1); then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/study2.log" >&2
 fi
 doc_files_are "$s/protocol"
@@ -379,6 +381,19 @@ closing_names_root_files "$WORK/study2.log"
 check "make -C protocol docx fails" make -C "$s/protocol" docx
 [[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
     || fail "the study does not have exactly one submodule"
+
+start "a document with no journal builds, and refuses only to package"
+[[ "$(yq -r '.build.journal | tag + " " + .' "$s/protocol/paper.yml")" == '!!str ' ]] \
+    || fail "answering none does not write an empty journal key"
+for target in docx pdf lint clean; do
+    check "make -C protocol $target fails without a journal" make -C "$s/protocol" "$target"
+done
+check "make -C protocol check did not run the engine's suite without a journal" suite_ran "$s/protocol"
+if make -C "$s/protocol" submit >"$WORK/nojournal.log" 2>&1; then
+    fail "make submit packaged a document with no journal"
+fi
+grep -q 'names no journal' "$WORK/nojournal.log" || fail "make submit does not say the document names no journal"
+compgen -G "$s/protocol/build/*.zip" >/dev/null && fail "make submit wrote a bundle with no journal"
 
 start "a co-author's clone of the study builds every document"
 gitq -C "$s" add manuscript protocol && gitq -C "$s" commit -qm 'Add the documents'

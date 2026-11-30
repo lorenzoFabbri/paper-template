@@ -7,6 +7,7 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 ## Unreleased
 
 - The skeleton `main.md` has a `# References {.unnumbered}` heading over an empty `::: {#refs}` div, after the Discussion and before the supplement marker, so the reference list ends the main text. Without it the PDF printed the list after the supplement, with no heading. A paper keeps the skeleton's `main.md` through init, so a paper made at its own root and a document in a study both get the section. The README's syntax table has a row for the reference list, and `make test-init` builds a paper citing one work and checks that the PDF prints the heading and the list before the supplement and that the main DOCX has the heading.
+- Init accepts `none` as the target journal, for a protocol or an analysis plan, which go to a data holder and an ethics committee rather than to a journal; it writes `journal: ""`, where before it accepted only a key with a profile in the engine. Every target but `make submit` builds without a journal, and `make submit` refuses with a message saying the document names no journal and how to set one. The README's section on starting a document in a study repository says so, and the `paper.yml` init writes, like the template's, says what an empty key means. `make test-init` answers `none` for the study's protocol and checks the empty key, that `make docx`, `pdf`, `lint`, `clean` and `check` work, and that `make submit` refuses with that message and writes no bundle.
 
 ## 1.1.1
 

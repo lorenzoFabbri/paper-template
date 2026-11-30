@@ -125,9 +125,13 @@ bib: engine-present have-yq
 	@"$(ENGINE_DIR)/refresh-bib.sh" "$(ZOTERO_COLLECTION)" "$(REFERENCES_BIB)"
 
 # The journal is checked before the build, so a missing key fails in a second
-# rather than after two pandoc runs.
+# rather than after two pandoc runs. An empty key is a document no journal
+# receives, a protocol or an analysis plan, and only this target needs one.
 submit: engine-present have-yq
-	@test -n "$(JOURNAL)" || { echo "[paper] ERROR: set build.journal in paper.yml" >&2; exit 1; }
+	@test -n "$(JOURNAL)" || { \
+		echo "[paper] ERROR: paper.yml names no journal (build.journal is empty), so there is nothing to package." >&2; \
+		echo "[paper]        Every other target builds without one. To package for a journal, set" >&2; \
+		echo "[paper]        build.journal to a file name in $(ENGINE)/styles/submission-rules/." >&2; exit 1; }
 	@test -f "$(ENGINE_DIR)/styles/submission-rules/$(JOURNAL).yml" || { echo "[paper] ERROR: no profile for journal '$(JOURNAL)'" >&2; exit 1; }
 	@$(MAKE) --no-print-directory docx
 	@python3 "$(PACKAGER)" --paper-root "$(ROOT)" --journal "$(JOURNAL)" \
