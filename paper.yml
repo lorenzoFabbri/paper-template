@@ -1,12 +1,13 @@
 # paper.yml — the only file a new paper edits.
 #
 # Read twice: Pandoc consumes the whole file as --metadata-file, and the
-# Makefile reads the `build:` block with yq. Everything Pandoc does not
-# recognise it ignores, so build settings and manuscript metadata coexist here
-# rather than being split across a Makefile, a metadata file and the shell.
+# engine's document.mk reads the `build:` block with yq. Everything Pandoc
+# does not recognise it ignores, so build settings and manuscript metadata
+# coexist here rather than being split across a Makefile, a metadata file and
+# the shell.
 #
-# `make init` fills this in from what it asks you. Editing it by hand is the
-# same thing done slower.
+# `make init` fills this in from what it asks you. Editing it by hand is
+# equally valid.
 
 title: ""
 short-title: ""
@@ -16,8 +17,8 @@ short-title: ""
 # engine/filters/author-info-blocks.lua:
 #
 #   name               full name as it should appear in the byline
-#   institute          list of ids from the `institute:` block below; order
-#                      determines the superscript affiliation markers
+#   institute          list of ids from the `institute:` block below; the
+#                      order sets the order of this author's markers
 #   correspondence     marks the corresponding author; needs `email`
 #   email              emitted as a mailto link in the correspondence block
 #   equal_contributor  shared first or last authorship; adds a footnote mark
@@ -74,7 +75,7 @@ build:
 
   # Limits for the journal above, copied from its author instructions when you
   # choose it. `make submit` checks the manuscript against them and refuses to
-  # package a paper that exceeds one. Leave a limit empty to skip that check.
+  # package a paper that exceeds one. Leave a limit as ~ to skip that check.
   #
   # They live here rather than in the journal profile because a limit read from
   # a publisher's page goes stale, and the person who can tell whether it is

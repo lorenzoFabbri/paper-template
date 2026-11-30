@@ -352,7 +352,7 @@ print_paper_yml() {
 # The only file this paper needs you to edit.
 #
 # Read twice: Pandoc consumes the whole file as --metadata-file, and the
-# Makefile reads the \`build:\` block with yq.
+# engine's document.mk reads the \`build:\` block with yq.
 
 title: $(yq_quote "$title")
 short-title: $(yq_quote "$short_title")
@@ -398,7 +398,7 @@ build:
 
   # Limits for the journal above, copied from its author instructions when you
   # choose it. \`make submit\` checks the manuscript against them and refuses to
-  # package a paper that exceeds one. Omit a limit to leave it unchecked.
+  # package a paper that exceeds one. Leave a limit as ~ to skip that check.
   #
   # They live here rather than in the journal profile because a limit read from
   # a publisher's page goes stale, and the person who can tell whether it is
