@@ -48,7 +48,7 @@ Metadata and settings live in `paper.yml` and nowhere else: title, authors, affi
 | a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}`, highlighted in every output so it is never mistaken for prose |
 | a number from the analysis | `[primary.rr]{.result digits=2}`, the value the results file holds under `primary.rr`, rounded to two decimal places |
 
-Figures are files you drop in `figures/` and reference by path. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Neither is authored inline, and both directories start empty.
+Figures are files you drop in `figures/` and reference by path, in the format the journal profile asks for (several ask for PDF), which `make submit` checks. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. The built documents show the table's numbered caption only, and `make submit` puts the file into the bundle. Neither is authored inline, and both directories start empty.
 
 Numbering is automatic and consistent across the main document and the supplement: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
 
@@ -132,6 +132,8 @@ Limits are checked before anything is copied, and all violations are reported at
 [packager] ERROR: abstract is 341 words, limit 200
 [packager] ERROR: 63 references cited, limit 50
 ```
+
+A cover letter, as `cover-letter.docx`, `.pdf` or `.md` beside `paper.yml`, goes into the bundle under the journal's name for it; `make submit` warns when there is none.
 
 The manuscript is measured from the parsed document rather than from the Markdown, so a cross-reference is never counted as a citation, and figures are numbered in the order they appear in the manuscript rather than by how their filenames sort.
 
