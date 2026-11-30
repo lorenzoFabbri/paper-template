@@ -44,9 +44,12 @@ check() { local what="$1"; shift; "$@" >/dev/null 2>&1 || fail "$what"; }
 # settings, and a signing key behind a locked agent fails every case that
 # replaces the history. GIT_CONFIG_COUNT reaches each git this script and init
 # start, and overrides the global and repository configuration.
-export GIT_CONFIG_COUNT=2 \
+# init.defaultBranch is fixed too, since init names a detached clone's branch
+# after it. A case adds keys from index 3 with GIT_CONFIG_COUNT raised.
+export GIT_CONFIG_COUNT=3 \
     GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false \
-    GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+    GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null \
+    GIT_CONFIG_KEY_2=init.defaultBranch GIT_CONFIG_VALUE_2=main
 
 # Point a repository's engine submodule at the local engine and check it out.
 local_engine() {
@@ -86,6 +89,8 @@ fresh_clone() {
     overlay "$d"
     git -C "$d" add -A
     git -C "$d" diff --cached --quiet || git -C "$d" commit -qm 'working tree under test'
+    # In a clone from GitHub the branch is where the remote's is.
+    git -C "$d" update-ref refs/remotes/origin/main HEAD
 }
 
 # The answers for one document, in the order init asks them, and the same
@@ -106,6 +111,18 @@ exec "$real_git" "\$@"
 SH
 chmod +x "$WORK/shims/nomktemp/mktemp" "$WORK/shims/oldgit/git"
 
+# The command a failed init printed to restore the template, run as printed.
+run_restore() {
+    local cmd
+    cmd=$(sed -n 's/^\[init\] *\(git -C .* checkout -f .*\)$/\1/p' "$1")
+    if [[ -z "$cmd" ]]; then
+        fail "the failure does not print the checkout that restores the template"
+        sed 's/^/    /' "$1" >&2
+        return
+    fi
+    eval "$cmd" >/dev/null 2>&1 || fail "the printed checkout does not run"
+}
+
 # run_init <clone> <log> <stdin> [shim dir]
 # The Makefile a document keeps, as the engine's document.mk documents it, with
 # ENGINE set to $1.
@@ -120,6 +137,16 @@ engine_makefile() {
 run_init() {
     local d="$1" log="$2" input="$3" shim="${4:-$WORK/shims/nomktemp}"
     (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
+}
+
+# run_init with commit signing on and a signing program that always fails, so
+# init's commit fails.
+run_init_nosign() {
+    GIT_CONFIG_COUNT=6 \
+        GIT_CONFIG_KEY_3=commit.gpgsign GIT_CONFIG_VALUE_3=true \
+        GIT_CONFIG_KEY_4=gpg.format GIT_CONFIG_VALUE_4=openpgp \
+        GIT_CONFIG_KEY_5=gpg.program GIT_CONFIG_VALUE_5="$(command -v false)" \
+        run_init "$@"
 }
 
 ############  The README names the engine the template pins  ###############
@@ -356,11 +383,13 @@ refused "a document named twice" "'protocol' is named twice" \
 
 ############  Survived: a detached HEAD, and a git older than 2.42  #########
 
+# With a default branch name other than the clone's, the clone's own branch,
+# whose commits the remote holds, must not be refused as the author's.
 start "a detached HEAD is survived"
 t="$WORK/detached"
 fresh_clone "$t"
 git -C "$t" checkout -q --detach
-if ! run_init "$t" "$WORK/detached.log" "${answers}y"; then
+if ! GIT_CONFIG_VALUE_2=master run_init "$t" "$WORK/detached.log" "${answers}y"; then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/detached.log" >&2
 fi
 git -C "$t" symbolic-ref --quiet HEAD >/dev/null || fail "HEAD is still detached"
@@ -384,20 +413,28 @@ start "a failed commit leaves the template recoverable"
 t="$WORK/nosign"
 fresh_clone "$t"
 before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)
-if GIT_CONFIG_COUNT=5 GIT_CONFIG_KEY_2=commit.gpgsign GIT_CONFIG_VALUE_2=true \
-       GIT_CONFIG_KEY_3=gpg.format GIT_CONFIG_VALUE_3=openpgp \
-       GIT_CONFIG_KEY_4=gpg.program GIT_CONFIG_VALUE_4="$(command -v false)" \
-       run_init "$t" "$WORK/nosign.log" "${answers}y"; then
+if run_init_nosign "$t" "$WORK/nosign.log" "${answers}y"; then
     fail "init succeeded although its commit could not be signed"
 fi
-restore=$(sed -n 's/^\[init\] *\(git -C .* checkout -f main\)$/\1/p' "$WORK/nosign.log")
-if [[ -z "$restore" ]]; then
-    fail "the failure does not print the checkout that restores the template"; sed 's/^/    /' "$WORK/nosign.log" >&2
-else
-    eval "$restore" >/dev/null 2>&1 || fail "the printed checkout does not run"
-fi
+run_restore "$WORK/nosign.log"
 [[ "$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)" == "$before" ]] \
     || fail "the template's history, refs or origin changed"
+[[ -z "$(git -C "$t" status --porcelain)" ]] || fail "the printed checkout does not restore every file"
+
+# A clone of a release tag is detached on a commit no local branch holds, and
+# undoing a failed init must return there rather than to the newest release.
+start "a failed commit on a detached HEAD restores the detached commit"
+t="$WORK/nosign-detached"
+fresh_clone "$t"
+git -C "$t" checkout -q --detach
+git -C "$t" branch -q -D main
+before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref)
+if run_init_nosign "$t" "$WORK/nosign-detached.log" "${answers}y"; then
+    fail "init succeeded although its commit could not be signed"
+fi
+run_restore "$WORK/nosign-detached.log"
+[[ "$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref)" == "$before" ]] \
+    || fail "the printed checkout does not return to the detached commit"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "the printed checkout does not restore every file"
 
 ############  A clone without its engine  ##################################

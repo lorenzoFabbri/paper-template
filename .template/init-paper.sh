@@ -143,9 +143,18 @@ if [[ $study -eq 0 ]] &&
     in_git=1
 
     # --quiet, or a detached HEAD makes this assignment fail and set -e kills
-    # the script. Reachable from `git clone --branch <tag>` or a bisect.
+    # the script. Reachable from `git clone --branch <tag>` or a bisect. The
+    # paper's branch then takes the default name, and undoing init means
+    # returning to the detached commit, which may be on no branch at all.
     branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD || true)
-    [[ -n "$branch" ]] || branch=$(git -C "$ROOT" config --get init.defaultBranch || echo main)
+    # Printed for the author to run, so the path is quoted for the shell.
+    restore="git -C $(printf '%q' "$ROOT") checkout -f $branch"
+    detached=0
+    if [[ -z "$branch" ]]; then
+        detached=1
+        branch=$(git -C "$ROOT" config --get init.defaultBranch || echo main)
+        restore="git -C $(printf '%q' "$ROOT") checkout -f --detach $(git -C "$ROOT" rev-parse HEAD)"
+    fi
 
     # useConfigOnly, or git synthesises an identity from $USER@$HOSTNAME and
     # this check passes while the commit is authored by someone who does not
@@ -162,14 +171,16 @@ if [[ $study -eq 0 ]] &&
     # and the template's release tags. A tag whose commit a remote-tracking
     # branch contains marks a commit the remote still holds, so deleting it
     # loses nothing; that is how the template's own tags are told apart, using
-    # only refs already on disk. Any other ref (a branch, a stash, a tag on a
-    # commit no remote has) means work only the author can judge, and this
+    # only refs already on disk. On a detached HEAD the clone's own branch is
+    # told apart the same way, since the paper's branch takes a default name
+    # that need not be the clone's. Any other ref (a branch, a stash, a tag on
+    # a commit no remote has) means work only the author can judge, and this
     # script is not entitled to weigh it.
     own_refs=$(git -C "$ROOT" for-each-ref --format='%(refname)' \
                    refs/heads refs/tags refs/stash \
                  | { grep -vxF "refs/heads/$branch" || true; } \
                  | while IFS= read -r r; do
-                       if [[ "$r" == refs/tags/* ]] &&
+                       if [[ "$r" == refs/tags/* || ( $detached -eq 1 && "$r" == refs/heads/* ) ]] &&
                           [[ -n "$(git -C "$ROOT" branch -r --contains "$r^{commit}" 2>/dev/null)" ]]; then
                            continue
                        fi
@@ -694,7 +705,7 @@ if [[ $in_git -eq 1 ]]; then
 
     if [[ "${answer:-n}" =~ ^[Yy] ]]; then
         trap 'echo "[init] FAILED before the history was replaced. Nothing is lost — restore with:" >&2
-              echo "[init]        git -C \"$ROOT\" checkout -f $branch" >&2' ERR
+              echo "[init]        $restore" >&2' ERR
 
         # --orphan leaves the index and working tree exactly as they are, so the
         # engine gitlink is inherited rather than rebuilt, and .git/modules/ is
@@ -704,7 +715,7 @@ if [[ $in_git -eq 1 ]]; then
         # --no-verify: this keeps the template clone's .git, so its hooks and any
         # global core.hooksPath came with it, and they belong to the template.
         git -C "$ROOT" commit -q --no-verify -m "Start $title"
-        recover_hint="Nothing is lost — restore with: git -C \"$ROOT\" checkout -f $branch"
+        recover_hint="Nothing is lost — restore with: $restore"
 
         # A newly added, globally ignored paper file would be missing from the
         # paper's only commit and say nothing. Checked while that commit is
