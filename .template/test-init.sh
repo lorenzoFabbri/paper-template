@@ -172,6 +172,39 @@ run_init() {
     (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
 }
 
+# run_init_tty <clone> <log> <answer>...: init on a pseudo-terminal, as a
+# person runs it, typing each answer when a prompt appears. A prompt is output
+# that ends in ": " with nothing more arriving for half a second.
+run_init_tty() {
+    local d="$1" log="$2"; shift 2
+    PATH="$WORK/shims/nomktemp:$PATH" python3 - "$d" "$log" "$@" <<'PY'
+import os, pty, select, sys
+d, log, answers = sys.argv[1], sys.argv[2], sys.argv[3:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.chdir(d)
+    os.execv("./.template/init-paper.sh", ["init-paper.sh", d])
+out = pending = b""
+while True:
+    if not select.select([fd], [], [], 60)[0]:
+        break
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    out += data
+    pending += data
+    if pending.endswith(b": ") and answers and not select.select([fd], [], [], 0.5)[0]:
+        os.write(fd, answers.pop(0).encode() + b"\n")
+        pending = b""
+status = os.waitpid(pid, 0)[1]
+open(log, "wb").write(out)
+sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 1)
+PY
+}
+
 # run_init with commit signing on and a signing program that always fails, so
 # init's commit fails.
 run_init_nosign() {
@@ -374,6 +407,21 @@ grep -q '^| a row only this test writes |' "$WORK/table.got" || fail "a row adde
 cmp -s "$WORK/table.want" "$WORK/table.got" || fail "the paper's table differs from the template's"
 grep -qF 'A sentence only this test writes.' "$t/README.md" \
     || fail "a sentence added to a paragraph of the template's README is missing"
+
+############  Init at a terminal  #########################################
+
+# At a terminal a wrong journal or style is asked again, keeping the answers
+# before it; a blank journal is none, and none is written as an empty key.
+start "a wrong answer at a terminal is asked again"
+t="$WORK/tty"
+fresh_clone "$t"
+if ! run_init_tty "$t" "$WORK/tty.log" paper Title Short Name e o Aff nosuch '' nosuch ama collection y; then
+    fail "init exited non-zero"; tr -d '\r' < "$WORK/tty.log" | sed 's/^/    /' >&2
+fi
+grep -q "There is no journal profile 'nosuch'" "$WORK/tty.log" || fail "a wrong journal is not asked again"
+grep -q "There is no citation style 'nosuch'" "$WORK/tty.log" || fail "a wrong style is not asked again"
+[[ "$(yq -r '.build.journal + "|" + .build.csl + "|" + .title' "$t/paper.yml")" == '|ama|Title' ]] \
+    || fail "the paper.yml does not hold a blank journal, the style answered second and the title answered first"
 
 ############  A tag of the author's own is refused  #########################
 
@@ -845,7 +893,7 @@ whole_study() {
 # none, the manuscript AJE, all three the defaults), and a title holding an &.
 start "a whole study"
 t="$WORK/whole"
-whole_study "$t" $'study\n\nRisk & outcome\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\n\n\n\nvancouver\ncollection\ny\n'
+whole_study "$t" $'study\n\nRisk & outcome\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\n\n\naje\nvancouver\ncollection\ny\n'
 want=$( { printf '%s\n' .claude/settings.json .github/workflows/build.yml .gitignore .gitmodules \
               AI-USE.md CLAUDE.md Makefile README.md analysis/README.md engine results/README.md \
               tests/check-repository.sh
@@ -870,7 +918,7 @@ cmp -s "$t/.claude/settings.json" "$SRC/.template/study/claude-settings.json" \
 for d in protocol analysis-plan; do
     [[ "$(yq -r '.build.journal' "$t/$d/paper.yml")" == "" ]] || fail "$d/ names a journal by default"
 done
-[[ "$(yq -r '.build.journal' "$t/manuscript/paper.yml")" == aje ]] || fail "manuscript/ does not default to aje"
+[[ "$(yq -r '.build.journal' "$t/manuscript/paper.yml")" == aje ]] || fail "manuscript/ does not name the journal answered"
 [[ "$(head -1 "$t/README.md")" == '# Risk & outcome' ]] || fail "the README's title is not the study's"
 listed="\`protocol/\`, \`analysis-plan/\` and \`manuscript/\`"
 grep -qF "$listed" "$t/README.md" || fail "the README does not list the documents"

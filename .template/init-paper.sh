@@ -215,7 +215,8 @@ if [[ $study -eq 0 ]] &&
     fi
 
     if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
-        die "the working tree has uncommitted changes; commit or discard them first."
+        die "the working tree has uncommitted changes; commit or discard them first.
+       To keep them, commit them (git add -A && git commit) and run init again."
     fi
 
     # If THIS repository borrows objects from another, `gc --prune=now` can
@@ -268,12 +269,27 @@ keys_of() {
 # journal: its key is written empty, every target but `make submit` builds
 # without one, and `make submit` says why it refuses. Unchecked, a wrong key
 # surfaces two builds later as a packaging error.
-journal_key() {
-    local answer="$1"
-    [[ "$answer" == none ]] && return 0
-    [[ -f "$engine_dir/styles/submission-rules/$answer.yml" ]] || die "no journal profile '$answer'.
-       Available: $(keys_of "$engine_dir"/styles/submission-rules/*.yml), or none"
-    printf '%s' "$answer"
+journals_available="$(keys_of "$engine_dir"/styles/submission-rules/*.yml), or none"
+styles_available="$(keys_of "$engine_dir"/styles/*.csl)"
+is_journal() { [[ "$1" == none || -f "$engine_dir/styles/submission-rules/$1.yml" ]]; }
+is_style() { [[ -f "$engine_dir/styles/$1.csl" ]]; }
+
+# ask_valid <prompt> <default> <test> <what> <available>: an answer the test
+# accepts. At a terminal a wrong answer is asked again, so the answers before
+# it are kept; read from a file or a pipe, init stops instead, since the next
+# line was meant for the next question.
+ask_valid() {
+    local reply
+    while :; do
+        reply=$(ask "$1" "$2")
+        if "$3" "$reply"; then
+            printf '%s' "$reply"
+            return 0
+        fi
+        [[ -t 0 ]] || die "no $4 '$reply'.
+       Available: $5"
+        echo "  There is no $4 '$reply'. Available: $5" >&2
+    done
 }
 
 echo "Setting up your paper. Press enter to accept a default."
@@ -321,26 +337,26 @@ author_name=$(ask "First author")
 author_email=$(ask "First author email")
 author_orcid=$(ask "First author ORCID")
 institute=$(ask "Affiliation")
-# One journal per document; only a study's manuscript is offered one by default.
+# One journal per document, none by default: a template has no journal of its
+# own to offer. `none` is written as an empty key.
+echo "  Journal keys name the engine's journal profiles: $journals_available."
+echo "  Answer none for a journal that has no profile; make submit is then the one target that refuses."
 journals=()
 if [[ "$layout" == study ]]; then
     for d in "${docs[@]}"; do
-        default=none
-        [[ "$d" == manuscript ]] && default=aje
-        # Assigned first, so that set -e sees journal_key's refusal.
-        key=$(journal_key "$(ask "Target journal key for $d/, or none" "$default")")
+        # Assigned first, so that set -e sees a refusal inside ask_valid.
+        key=$(ask_valid "Target journal key for $d/" none is_journal "journal profile" "$journals_available")
+        [[ "$key" == none ]] && key=""
         journals+=("$key")
     done
 else
-    journal=$(journal_key "$(ask "Target journal key, or none" "aje")")
+    journal=$(ask_valid "Target journal key" none is_journal "journal profile" "$journals_available")
+    [[ "$journal" == none ]] && journal=""
 fi
-csl=$(ask "Citation style" "vancouver")
-collection=$(ask "Zotero collection path")
-
-# The style names a file in the engine; a wrong one would silently reformat
-# the bibliography.
-[[ -f "$engine_dir/styles/$csl.csl" ]] || die "no citation style '$csl'.
-       Available: $(keys_of "$engine_dir"/styles/*.csl)"
+# The style names a file in the engine; unchecked, a wrong one would silently
+# reformat the bibliography.
+csl=$(ask_valid "Citation style ($styles_available)" vancouver is_style "citation style" "$styles_available")
+collection=$(ask "Zotero collection path, such as Projects/My study (blank if you keep references.bib by hand)")
 
 #######################  Phase 2 — files, in memory  ##########################
 

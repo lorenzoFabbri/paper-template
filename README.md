@@ -24,7 +24,7 @@ make init
 
 `--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target then stops with a message saying so, and `git submodule update --init` fixes it.
 
-`make init` first asks whether to lay out a paper or a study; answer `paper`, the default. It then asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template, along with `LICENSE`. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
+`make init` first asks whether to lay out a paper or a study; answer `paper`, the default. It then asks nine questions: title, short title, first author with email and ORCID, affiliation, target journal, citation style and Zotero collection. It lists the journal keys and styles the engine has before asking for them; `none`, the default journal, suits a journal with no profile, and only `make submit` then refuses. At a terminal a wrong key or style is asked again. Init then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template, along with `LICENSE`. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
 
 ## Write
 
@@ -165,7 +165,7 @@ cd my-study
 make init
 ```
 
-Init asks for the document folders, `protocol analysis-plan manuscript` unless you name others, then the paper's questions once for all of them, except the target journal, which it asks for each folder: `none` for the protocol and the analysis plan, which go to a data holder and an ethics committee, and `aje` for the manuscript, by default. Each folder gets its own `paper.yml`, the skeleton `main.md`, an empty `references.bib`, empty `figures/`, `tables/` and `checklists/`, and a Makefile with `ENGINE := ../engine`. A folder name is lower-case letters, digits, `-` and `_`, and cannot be one the study's root uses for something else, such as `analysis` or `results`.
+Init asks for the document folders, `protocol analysis-plan manuscript` unless you name others, then the paper's questions once for all of them, except the target journal, which it asks for each folder: `none`, the default, suits the protocol and the analysis plan, which go to a data holder and an ethics committee, and the manuscript takes its journal's key. Each folder gets its own `paper.yml`, the skeleton `main.md`, an empty `references.bib`, empty `figures/`, `tables/` and `checklists/`, and a Makefile with `ENGINE := ../engine`. A folder name is lower-case letters, digits, `-` and `_`, and cannot be one the study's root uses for something else, such as `analysis` or `results`.
 
 The study's root gets the rest:
 
