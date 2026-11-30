@@ -235,9 +235,9 @@ git -C "$t" cat-file -e "$old^{commit}" 2>/dev/null && fail "the template's comm
 git -C "$t" for-each-ref --format='%(refname)' refs | grep -vxF refs/heads/main >/dev/null \
     && fail "refs besides main survive"
 [[ -z "$(git -C "$t" remote)" ]] || fail "the template's origin survives"
-check "engine is no longer a gitlink" bash -c "git -C '$t' ls-tree HEAD engine | grep -q '^160000 commit '"
-check ".gitmodules lost branch = release" bash -c "git -C '$t' cat-file -p HEAD:.gitmodules | grep -q 'branch = release'"
-check "the engine pin moved" bash -c "git -C '$t' submodule status | grep -q '^ [0-9a-f]\{40\} engine'"
+check "engine is no longer a gitlink" bash -c "git -C '$t' ls-tree HEAD engine | grep '^160000 commit '"
+check ".gitmodules lost branch = release" bash -c "git -C '$t' cat-file -p HEAD:.gitmodules | grep 'branch = release'"
+check "the engine pin moved" bash -c "git -C '$t' submodule status | grep '^ [0-9a-f]\{40\} engine'"
 [[ "$(git -C "$t" ls-tree HEAD engine | awk '{ print $3 }')" == "$engine_under_test" ]] \
     || fail "the commit's engine pin is not the one the clone had"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "working tree not clean after init"
