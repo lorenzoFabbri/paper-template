@@ -93,6 +93,7 @@ for gone in CLAUDE.md .claude CHANGELOG.md .github .template; do
     [[ -e "$t/$gone" ]] && fail "$gone survives init"
 done
 check "make docx fails on the initialised paper" make -C "$t" docx
+check "make lint fails on the initialised paper" make -C "$t" lint
 c="$WORK/coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
 check "a co-author's clone does not build" make -C "$c" docx

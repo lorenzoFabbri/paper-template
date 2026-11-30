@@ -136,7 +136,7 @@ check: engine-present
 	@"$(ENGINE)/tests/run-tests.sh"
 
 lint: engine-present
-	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE)/.yamllint" "$(PAPER_YML)" "$(ROOT)/.github/workflows/"
+	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE)/.yamllint" "$(PAPER_YML)"
 	@echo "[paper] lint clean"
 
 clean:
@@ -150,9 +150,11 @@ clean:
 # behind — which is why `init` is absent from the .PHONY line above.
 .PHONY: init lint-init test-init
 lint: lint-init
-lint-init:
+# The workflow is linted here, not in `lint`, because init deletes .github/.
+lint-init: engine-present
 	@uvx --quiet --from "$(SHELLCHECK)" shellcheck --shell=bash \
 		"$(ROOT)/.template/init-paper.sh" "$(ROOT)/.template/test-init.sh"
+	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE)/.yamllint" "$(ROOT)/.github/workflows/"
 # Runs init on throwaway clones of the working tree and checks the result.
 test-init: engine-present
 	@"$(ROOT)/.template/test-init.sh"
