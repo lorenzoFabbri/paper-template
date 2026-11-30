@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# init-paper.sh — turn a fresh clone of the template into a paper.
+# init-paper.sh — turn a fresh clone of the template into a paper or a study,
+# or a copy of it inside a study into one more document.
 #
 # Writes paper.yml from the answers given, replaces the template's README and
-# CLAUDE.md with ones about the paper, writes the Makefile a paper keeps, and
-# removes the scaffolding that exists only to develop the template: .claude/,
-# CHANGELOG.md, .github/ and this directory. engine/ stays: it is a submodule,
-# and a paper owns nothing inside it.
+# CLAUDE.md with ones about the paper or the study, writes the Makefile a
+# document keeps, and removes the scaffolding that exists only to develop the
+# template: .claude/, CHANGELOG.md, .github/, LICENSE and this directory.
+# engine/ stays: it is a submodule, and a paper owns nothing inside it.
 #
 # In a document folder of a study repository it writes only the document's own
 # files and removes the README, CLAUDE.md, LICENSE and .gitignore as well: the
@@ -64,12 +65,14 @@ if [[ "$(git -C "$ROOT" config --local --bool --get paper-template.develop 2>/de
        Init is tested with 'make test-init', on throwaway clones."
 fi
 
-# Two layouts. A paper at the root of its own repository owns that repository,
-# its engine at engine/, and may have its history replaced. A document in a
-# subdirectory of an existing repository (a study repository holding
-# protocol/, analysis-plan/ and manuscript/) owns only its folder: the history,
-# the index, the top-level files and the one engine at the study's root belong
-# to the study, and init touches none of them.
+# Two locations. A clone at the root of its own repository, laid out below as
+# a paper or a study, owns that repository, its engine at engine/, and may
+# have its history replaced. A document in a subdirectory of an existing
+# repository (a study repository holding protocol/, analysis-plan/ and
+# manuscript/) owns only its folder: the history, the index, the top-level
+# files and the one engine at the study's root belong to the study, and init
+# touches none of them. study=1 marks that second location, a document inside
+# a study, not the whole-study layout that layout=study names.
 _top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)
 study=0
 if [[ -n "$_top" && "$_top" != "$ROOT" ]]; then
@@ -594,9 +597,10 @@ MAKE
 new_makefile=$(print_makefile "$engine_rel")
 
 # The template's CLAUDE.md is about developing the template. The paper gets a
-# short one about writing it, and no .claude/settings.json, which a session
-# started at the root of a study holding this folder would never read. A study
-# document gets neither: the study's own CLAUDE.md covers all its documents.
+# short one about writing it, and no .claude/settings.json, because the
+# template's allow-list covers developing the template, not writing a paper.
+# A study document gets neither: a session started at the study's root reads
+# the study's CLAUDE.md and settings, which cover all its documents.
 print_claude_md() {
     cat <<'MARKDOWN'
 # Writing this paper
@@ -696,10 +700,9 @@ else
         printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
     fi
 
-    # .github goes too: the workflow tests the template, that `make init`
-    # exists and that no example content survives, and a paper has neither.
-    # Left behind, it would fail on the paper's first push. A paper that wants
-    # CI wants a different one.
+    # .github goes too: its workflow tests the template (it runs make
+    # test-init and expects make init to exist), so in a paper it would fail
+    # on the first push. A paper that wants CI needs a different workflow.
     rm -rf "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
 
     # LICENSE dedicates the template's scaffolding to the public domain. Left
@@ -810,11 +813,11 @@ if [[ $in_git -eq 1 ]]; then
           | awk '{ print "option no-deref"; print "delete " $0 }' \
           | git -C "$ROOT" update-ref --stdin
 
-        # The sweep ran while HEAD was still __paper_init, so the rename is the
-        # last step and cannot leave the branch pointing at deleted refs.
+        # The refs were deleted while HEAD was still __paper_init, so the rename
+        # is the last step and cannot leave the branch pointing at deleted refs.
         git -C "$ROOT" branch -q -M "$branch"
         # A remote the author kept still holds the old history, and the branch
-        # would track a ref the sweep deleted.
+        # would track a remote-tracking ref that was just deleted.
         git -C "$ROOT" branch -q --unset-upstream "$branch" 2>/dev/null || true
 
         # Not reachability roots — gc prunes the old history with these in place.
