@@ -7,6 +7,12 @@
 # block in the Makefile, and this directory. engine/ stays: it is a submodule,
 # and a paper owns nothing inside it.
 #
+# In a document folder of a study repository it writes only the document's own
+# files and removes the README, CLAUDE.md, LICENSE and .gitignore as well: the
+# study keeps one of each at its root for all its documents, and copies in
+# every folder would drift apart. Its closing message says what that root must
+# carry.
+#
 # Answers are read from stdin in the order prompted, so the script can be
 # driven by a heredoc as well as by hand.
 #
@@ -303,27 +309,41 @@ YAML
 }
 new_paper_yml=$(print_paper_yml)
 
-# The clone line names a real repository when one is known. When init has just
-# dropped the template's remote, this paper has no URL yet, and inventing one
-# would be worse than saying so. Each branch carries its own lead-in, so neither
-# leaves a colon introducing the wrong kind of thing.
-repo_noun="paper"
-[[ $study -eq 1 ]] && repo_noun="study"
-if [[ $drop_origin -eq 0 && -n "${origin_url:-}" ]]; then
-    clone_block="Co-authors clone the $repo_noun with:
+if [[ $study -eq 1 ]]; then
+    # A study document keeps no README, so the closing message links the
+    # syntax table's one home, the template's README, at the release this copy
+    # was taken from. CHANGELOG.md is still here to say which; its first
+    # numbered heading is the newest release.
+    version=""
+    if [[ -f "$ROOT/CHANGELOG.md" ]]; then
+        version=$(awk '/^## [0-9]/ { print $2; exit }' "$ROOT/CHANGELOG.md")
+    fi
+    if [[ -n "$version" ]]; then
+        syntax_url="https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write"
+    else
+        syntax_url="https://github.com/lorenzoFabbri/paper-template/blob/main/README.md#write"
+    fi
+else
+    # The clone line names a real repository when one is known. When init has
+    # just dropped the template's remote, this paper has no URL yet, and
+    # inventing one would be worse than saying so. Each branch carries its own
+    # lead-in, so neither leaves a colon introducing the wrong kind of thing.
+    if [[ $drop_origin -eq 0 && -n "${origin_url:-}" ]]; then
+        clone_block="Co-authors clone the paper with:
 
 \`\`\`sh
 git clone --recurse-submodules $origin_url
 \`\`\`"
-else
-    clone_block="This $repo_noun has no remote yet. Once it has one, co-authors clone it with \`git clone --recurse-submodules\`, giving that URL."
-fi
+    else
+        clone_block="This paper has no remote yet. Once it has one, co-authors clone it with \`git clone --recurse-submodules\`, giving that URL."
+    fi
 
-# The authoring syntax has one home, the table in the template's README, and
-# is carried from there into the paper's: the rows from the `| To write |`
-# header to the first line that is not a table row.
-syntax_table=$(awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$ROOT/README.md")
-[[ -n "$syntax_table" ]] || die "README.md holds no '| To write | Use |' table to carry into the paper's README."
+    # The authoring syntax has one home, the table in the template's README,
+    # and is carried from there into the paper's: the rows from the
+    # `| To write |` header to the first line that is not a table row.
+    syntax_table=$(awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$ROOT/README.md")
+    [[ -n "$syntax_table" ]] || die "README.md holds no '| To write | Use |' table to carry into the paper's README."
+fi
 
 # The title is printed, not interpolated: an unquoted heredoc would execute a
 # backtick and substitute a $ in someone's title.
@@ -360,13 +380,6 @@ make clean      # remove build/
 Outputs land in `build/`, which is not tracked.
 
 Every build stops rather than print a number it cannot trace: when a result span's key resolves to nothing in the results file, when its `digits` is missing or is not a whole number from 0 to 99, when the value is not a number, when the results file cannot be read or is not a JSON object, and when `main.md` holds result spans but `paper.yml` names no results file. Each problem is reported with its line in `main.md` when that line can be found. A document that names a results file but holds no result span builds whether or not the file exists yet.
-MARKDOWN
-    # The backticks in these strings are Markdown, printed as they stand.
-    # shellcheck disable=SC2016
-    if [[ $study -eq 1 ]]; then
-        printf '\nThis document is the `%s/` folder of a study repository. From the study'"'"'s root, run each target as `make -C %s <target>`.\n' "$rel" "$rel"
-    fi
-    cat <<'MARKDOWN'
 
 ## Revision
 
@@ -374,27 +387,15 @@ MARKDOWN
 
 ## The engine
 
-MARKDOWN
-    # shellcheck disable=SC2016
-    if [[ $study -eq 1 ]]; then
-        printf 'The build machinery is the study'"'"'s git submodule at its root, `engine/`, which this folder reaches as `%s` and every document in the study shares. It is pinned to one tagged release and is not part of the study'"'"'s history beyond the commit it points at, so this document builds the same way in five years as it does today. Never edit anything under it.\n' "$engine_rel"
-    else
-        cat <<'MARKDOWN'
 `engine/` is a git submodule holding the build machinery, pinned to one tagged release. It is not part of this repository beyond the commit it points at, so this paper builds the same way in five years as it does today.
-MARKDOWN
-    fi
-    cat <<'MARKDOWN'
 
 **Co-authors clone with submodules**, or `engine/` arrives empty and every target that needs it refuses to run. Someone who has already cloned without it can run `git submodule update --init`, and after any `git pull` that moves the pin, `git submodule update --init --recursive` — a plain pull leaves the old engine in place and the paper still builds, silently, against it.
 
 MARKDOWN
     printf '%s\n' "$clone_block"
-    if [[ $study -eq 1 ]]; then
-        printf '\nTo move the study to a newer engine, a deliberate act that moves every document in it and never something a build does, run from the study'"'"'s root:\n'
-    else
-        printf '\nTo move this paper to a newer engine — a deliberate act, never something a build does:\n'
-    fi
     cat <<'MARKDOWN'
+
+To move this paper to a newer engine — a deliberate act, never something a build does:
 
 ```sh
 git submodule update --remote engine
@@ -409,7 +410,6 @@ git add engine && git commit -m "Engine $(git -C engine describe --tags)"
 pandoc, pandoc-crossref, [yq](https://github.com/mikefarah/yq) (mikefarah's, v4; Debian and Ubuntu ship a different program under that name), typst for `make pdf`, pdftotext from poppler, unzip, curl and python3. Nothing needs installing with pip. `make lint` uses uvx, which fetches its linters from PyPI. `make docx-live` and `make bib` need Zotero with Better BibTeX.
 MARKDOWN
 }
-new_readme=$(print_readme)
 
 # Drop the init block. It carries its own .PHONY, so this one edit removes the
 # target, its lint companion and both declarations, with nothing left to patch.
@@ -427,35 +427,27 @@ if [[ $study -eq 1 ]]; then
 fi
 
 # The template's CLAUDE.md is about developing the template. The paper gets a
-# short one about writing it, and no .claude/settings.json: in a study
-# repository a settings file in a document folder is never read by a session
-# started at the study's root, while a nested CLAUDE.md is loaded as soon as
-# Claude touches a file beside it.
-if [[ $study -eq 1 ]]; then
-    claude_what="This folder, \`$rel/\`, is one document of a study repository, written in Markdown and built by manuscript-engine. \`README.md\` here is its documentation."
-    claude_engine="- \`$engine_rel\` is the study's git submodule of manuscript-engine, pinned to a tagged release and shared by every document in the study."
-    claude_where="- Run every target below from this folder, or from the study's root as \`make -C $rel <target>\`."
-else
-    claude_what="This repository is one paper, written in Markdown and built by manuscript-engine. \`README.md\` is its documentation."
-    claude_engine="- \`engine/\` is a git submodule pinned to a tagged release of manuscript-engine."
-    claude_where=""
-fi
+# short one about writing it, and no .claude/settings.json, which a session
+# started at the root of a study holding this folder would never read. A study
+# document gets neither: the study's own CLAUDE.md covers all its documents.
 print_claude_md() {
-    printf '# Writing this paper\n\n%s\n\n' "$claude_what"
     cat <<'MARKDOWN'
+# Writing this paper
+
+This repository is one paper, written in Markdown and built by manuscript-engine. `README.md` is its documentation.
+
 - Prose is in `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
 - The authoring syntax (citations, figures, tables, the supplement boundary, checklist anchors, Word styles, notes to co-authors, numbers read from the analysis's results file) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
 - `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection, results file and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
-MARKDOWN
-    # shellcheck disable=SC2016
-    printf '%s Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.\n' "$claude_engine"
-    [[ -n "$claude_where" ]] && printf '%s\n' "$claude_where"
-    cat <<'MARKDOWN'
+- `engine/` is a git submodule pinned to a tagged release of manuscript-engine. Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.
 - `make docx` builds `build/main.docx` and `build/supplement.docx`, `make pdf` builds `build/main.pdf`, and `make submit` packages the bundle for the journal in `paper.yml`. `make check` runs the engine's test suite, `make lint` checks `paper.yml`, and `make clean` removes `build/`, which is not tracked.
 - `make bib` rewrites `references.bib` from Zotero, and `make docx-live` needs Zotero running. Both reach Zotero on 127.0.0.1:23119; no other target uses the network.
 MARKDOWN
 }
-new_claude_md=$(print_claude_md)
+if [[ $study -eq 0 ]]; then
+    new_readme=$(print_readme)
+    new_claude_md=$(print_claude_md)
+fi
 
 ##########################  Phase 3 — filesystem  #############################
 
@@ -465,16 +457,21 @@ trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
 
 # Written in place rather than moved over, so each file keeps its mode.
 printf '%s\n' "$new_paper_yml" > "$ROOT/paper.yml"
-printf '%s\n' "$new_readme" > "$ROOT/README.md"
 printf '%s\n' "$new_makefile" > "$ROOT/Makefile"
-printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
 
-# The study's .gitmodules, at its root, records its one engine. The template's
-# copy names a submodule at <folder>/engine that a document in a study never
-# has, and its empty engine/ is what phase 0 found nothing in.
 if [[ $study -eq 1 ]]; then
-    rm -f "$ROOT/.gitmodules"
-    [[ -d "$ROOT/engine" ]] && rmdir "$ROOT/engine"
+    # The study keeps one README, CLAUDE.md, LICENSE and .gitignore at its root
+    # for every document; a copy in each folder would drift from the others.
+    # Its .gitmodules records its one engine, while the template's names a
+    # submodule at <folder>/engine that a study document never has, and the
+    # template's empty engine/ is what phase 0 found nothing in.
+    rm -f "$ROOT/README.md" "$ROOT/CLAUDE.md" "$ROOT/LICENSE" "$ROOT/.gitignore" "$ROOT/.gitmodules"
+    if [[ -d "$ROOT/engine" ]]; then
+        rmdir "$ROOT/engine"
+    fi
+else
+    printf '%s\n' "$new_readme" > "$ROOT/README.md"
+    printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
 fi
 
 # .github goes too: the workflow tests the template — that `make init` exists
@@ -491,11 +488,14 @@ trap - ERR
 
 echo
 echo "  wrote    paper.yml"
-echo "  wrote    README.md"
-echo "  wrote    CLAUDE.md, about writing this paper"
+if [[ $study -eq 0 ]]; then
+    echo "  wrote    README.md"
+    echo "  wrote    CLAUDE.md, about writing this paper"
+fi
 echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
 echo "  removed  the init target from the Makefile"
 if [[ $study -eq 1 ]]; then
+    echo "  removed  README.md CLAUDE.md LICENSE .gitignore, which the study keeps once at its root"
     echo "  removed  this folder's .gitmodules and empty engine/"
     echo "  set      ENGINE := $engine_rel in the Makefile"
 fi
@@ -595,10 +595,24 @@ if [[ $in_git -eq 1 ]]; then
 fi
 
 # The study's history and index are the study's: init has written files in
-# this folder and nothing else, and committing them is the author's act.
+# this folder and nothing else, and committing them is the author's act. What
+# the folder no longer carries the study's root carries once, and init only
+# says so: those files are the study's to write.
 if [[ $study -eq 1 ]]; then
     echo
     echo "  left the study's history, index and top-level files as they were"
+    echo
+    echo "  For $rel/ to be complete, the study's root must carry, once for all"
+    echo "  its documents:"
+    echo "    .gitignore  a rule ignoring each document's build/ folder: 'build/'"
+    echo "                covers every folder, '/$rel/build/' this one alone"
+    echo "    README.md   a pointer to the authoring syntax, the table under \"Write\" in"
+    echo "                $syntax_url"
+    echo "    CLAUDE.md   instructions for Claude covering the documents: prose goes in"
+    echo "                each folder's main.md and settings only in its paper.yml; the"
+    echo "                syntax is that table, and the build understands nothing else;"
+    echo "                nothing under engine/ is ever edited; each target runs from"
+    echo "                the root as 'make -C <folder> <target>'"
     echo
     echo "  Still to do, from $_top:"
     echo "               git add $rel && git commit"

@@ -104,6 +104,12 @@ if ! run_init "$t" "$WORK/fresh.log" "${answers}y"; then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/fresh.log" >&2
 fi
 grep -q 'removed .*\.github/ \.template/' "$WORK/fresh.log" || fail "the summary leaves out .github/ or .template/"
+# A paper at its repository's root owns that repository, so it keeps every
+# file a repository needs, the engine's gitlink and .gitmodules included.
+want=$(printf '%s\n' .gitignore .gitmodules CLAUDE.md LICENSE Makefile README.md checklists/.gitkeep \
+           engine figures/.gitkeep main.md paper.yml references.bib tables/.gitkeep | LC_ALL=C sort)
+got=$(git -C "$t" ls-files | LC_ALL=C sort)
+[[ "$got" == "$want" ]] || { fail "the paper does not hold exactly the files of a paper"; diff <(echo "$want") <(echo "$got") | sed 's/^/    /' >&2; }
 grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
 grep -q 'split into its own document' "$t/README.md" && fail "the paper's README says the PDF splits the supplement"
 grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
@@ -263,6 +269,8 @@ make_study() {
     local s="$1"
     git init -q -b main "$s"
     printf '# A study\n' > "$s/README.md"
+    # The rule init's closing message asks the study's root to carry.
+    printf 'build/\n' > "$s/.gitignore"
     mkdir -p "$s/analysis" && printf 'x <- 1\n' > "$s/analysis/model.R"
     gitq -C "$s" add -A && gitq -C "$s" commit -qm 'Start the study'
     if [[ "${2:-}" != no-engine ]]; then
@@ -288,7 +296,32 @@ study_state() {
     git -C "$s" for-each-ref --format='%(refname) %(objectname)'
     git -C "$s" ls-files --stage
     git -C "$s" status --porcelain -- . ':!manuscript' ':!protocol'
-    cat "$s/README.md" "$s/.gitmodules" "$s/analysis/model.R" 2>/dev/null
+    cat "$s/README.md" "$s/.gitignore" "$s/.gitmodules" "$s/analysis/model.R" 2>/dev/null
+}
+
+# What a document folder in a study holds after init: its own files and
+# nothing the study keeps once at its root.
+doc_want=$(printf '%s\n' Makefile checklists checklists/.gitkeep figures figures/.gitkeep \
+               main.md paper.yml references.bib tables tables/.gitkeep | LC_ALL=C sort)
+doc_files_are() {
+    local got
+    got=$(cd "$1" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
+    [[ "$got" == "$doc_want" ]] && return 0
+    fail "$(basename "$1")/ does not hold exactly a study document's files"
+    diff <(echo "$doc_want") <(echo "$got") | sed 's/^/    /' >&2
+}
+
+# The closing message names what the study's root must carry, and links the
+# syntax table at the release named by the CHANGELOG init was copied with.
+closing_names_root_files() {
+    local log="$1" version
+    version=$(awk '/^## [0-9]/ { print $2; exit }' "$SRC/CHANGELOG.md")
+    grep -q "\.gitignore  a rule ignoring each document's build/ folder" "$log" \
+        || fail "the closing message does not ask for an ignore rule for build/"
+    grep -qF "https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write" "$log" \
+        || fail "the closing message does not link the syntax table at v$version"
+    grep -q 'CLAUDE.md   instructions for Claude covering the documents' "$log" \
+        || fail "the closing message does not ask for Claude instructions"
 }
 
 study_answers="${answers}y"
@@ -303,17 +336,12 @@ if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$s/manuscript" init <<< "$study
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/study.log" >&2
 fi
 [[ "$(study_state "$s")" == "$before" ]] || fail "init changed the study's history, index or top-level files"
-[[ -e "$s/manuscript/.gitmodules" ]] && fail "the template's .gitmodules survives in manuscript/"
-[[ -e "$s/manuscript/engine" ]] && fail "an engine/ survives in manuscript/"
+doc_files_are "$s/manuscript"
 [[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
     || fail "the study does not have exactly one submodule"
 grep -qx 'ENGINE := \.\./engine' "$s/manuscript/Makefile" || fail "the Makefile's ENGINE is not ../engine"
-for gone in .claude CHANGELOG.md .github .template; do
-    [[ -e "$s/manuscript/$gone" ]] && fail "manuscript/$gone survives init"
-done
-grep -q 'make -C manuscript <target>' "$s/manuscript/CLAUDE.md" || fail "the document's CLAUDE.md does not say how to build from the study's root"
-grep -qF "\`../engine\`" "$s/manuscript/CLAUDE.md" || fail "the document's CLAUDE.md does not name ../engine"
-grep -q 'make -C manuscript <target>' "$s/manuscript/README.md" || fail "the document's README does not say how to build from the study's root"
+closing_names_root_files "$WORK/study.log"
+grep -q "'/manuscript/build/' this one alone" "$WORK/study.log" || fail "the closing message does not name manuscript/build/"
 grep -q 'git add manuscript' "$WORK/study.log" || fail "init does not tell the author to commit the folder"
 for target in docx pdf submit lint; do
     check "make -C manuscript $target fails from the study's root" make -C "$s/manuscript" "$target"
@@ -325,7 +353,9 @@ copy_template "$s" protocol
 if ! (make -C "$s/protocol" init <<< "$study_answers" >"$WORK/study2.log" 2>&1); then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/study2.log" >&2
 fi
+doc_files_are "$s/protocol"
 grep -qx 'ENGINE := \.\./engine' "$s/protocol/Makefile" || fail "the Makefile's ENGINE is not ../engine"
+closing_names_root_files "$WORK/study2.log"
 check "make -C protocol docx fails" make -C "$s/protocol" docx
 [[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
     || fail "the study does not have exactly one submodule"
@@ -333,6 +363,7 @@ check "make -C protocol docx fails" make -C "$s/protocol" docx
 start "a co-author's clone of the study builds every document"
 gitq -C "$s" add manuscript protocol && gitq -C "$s" commit -qm 'Add the documents'
 [[ -z "$(git -C "$s" status --porcelain)" ]] || fail "building left the study's tree dirty"
+git -C "$s" ls-files | grep -q '/build/' && fail "a document's build/ was committed despite the study's ignore rule"
 c="$WORK/study-coauthor"
 git clone -q --no-recurse-submodules "$s" "$c" && local_engine "$c"
 check "make -C manuscript docx fails in a co-author's clone" make -C "$c/manuscript" docx
