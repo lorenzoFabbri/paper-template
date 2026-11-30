@@ -53,13 +53,14 @@ Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is suppleme
 
 Metadata and settings live in `paper.yml` and nowhere else: title, authors, affiliations, ORCIDs, target journal, citation style, Zotero collection, and the results file reported numbers are read from. Change the title there and every output follows.
 
-`main.md` starts as an empty abstract block, the section headings and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
+`main.md` starts as an empty abstract block, the section headings, a References heading over the empty div the reference list fills, and the supplement marker, and nothing else — no worked example to delete, and no invented numbers that could reach a submission bundle by being forgotten. This table is where the syntax lives, and `make init` carries it into the README it writes for your paper:
 
 | To write | Use |
 |---|---|
 | a citation | `[@key]`, `[@one; @two]`, or `@key` in text |
 | a figure | `![Caption.](figures/flow.png){#fig:flow}`, referenced as `@fig:flow` |
 | a table | a `::: {#tbl:baseline}` div holding the caption, referenced as `@tbl:baseline` |
+| the reference list | an empty `::: {#refs}` div where the list goes; the skeleton has one under `# References {.unnumbered}`, before the supplement boundary |
 | the supplement boundary | `# Supplementary Material {#sec:supp}` |
 | a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div — any instrument |
 | a Word paragraph style | `::: {.style-abstract}` |

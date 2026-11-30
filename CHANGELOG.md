@@ -4,6 +4,10 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
+## Unreleased
+
+- The skeleton `main.md` has a `# References {.unnumbered}` heading over an empty `::: {#refs}` div, after the Discussion and before the supplement marker, so the reference list ends the main text. Without it the PDF printed the list after the supplement, with no heading. A paper keeps the skeleton's `main.md` through init, so a paper made at its own root and a document in a study both get the section. The README's syntax table has a row for the reference list, and `make test-init` builds a paper citing one work and checks that the PDF prints the heading and the list before the supplement and that the main DOCX has the heading.
+
 ## 1.1.1
 
 - In a document folder of a study repository, init writes only the document's own files. The folder keeps `paper.yml`, `main.md`, the `Makefile` with `ENGINE := ../engine`, `references.bib`, and `figures/`, `tables/` and `checklists/`; init deletes the template's `README.md`, `CLAUDE.md`, `LICENSE` and `.gitignore` from it, where 1.1.0 wrote a README with the full syntax table, a `CLAUDE.md`, a licence and an ignore file into every folder, so a study with three documents carried three copies of each. Init still writes nothing at the study's root. Its closing message lists what the root must carry for the documents: an ignore rule for each document's `build/`, a link to the authoring syntax at the template's release, and a `CLAUDE.md` covering the documents. The README's section "Start a document in a study repository" describes the three files.

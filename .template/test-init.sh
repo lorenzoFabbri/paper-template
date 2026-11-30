@@ -142,6 +142,26 @@ c="$WORK/coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
 check "a co-author's clone does not build" make -C "$c" docx
 
+# The skeleton's References section, not the engine's fallback, decides where
+# the list goes: without one the PDF prints it after the supplement.
+start "the reference list comes before the supplement"
+printf '@article{k1, author = {Doe, Jane}, title = {A work}, journal = {J Test}, year = {2020}}\n' > "$c/references.bib"
+awk '/^# Methods$/ { print "The introduction cites [@k1].\n" } { print }' "$c/main.md" > "$WORK/refs.md"
+printf '\n## Supplementary methods\n\nSupplementary text.\n' >> "$WORK/refs.md"
+cat "$WORK/refs.md" > "$c/main.md"
+if make -C "$c" pdf docx >"$WORK/refs.log" 2>&1; then
+    pdftotext "$c/build/main.pdf" "$WORK/refs.txt"
+    heading=$(grep -n -m1 -x 'References' "$WORK/refs.txt" | cut -d: -f1)
+    entry=$(grep -n -m1 'Doe J\. A work' "$WORK/refs.txt" | cut -d: -f1)
+    supp=$(grep -n -m1 -x 'Supplementary Material' "$WORK/refs.txt" | cut -d: -f1)
+    [[ -n "$heading" && -n "$entry" && -n "$supp" && "$heading" -lt "$entry" && "$entry" -lt "$supp" ]] \
+        || fail "main.pdf does not print a References heading, then the list, before the supplement"
+    unzip -p "$c/build/main.docx" word/document.xml | grep -q '>References<' \
+        || fail "main.docx has no References heading"
+else
+    fail "a paper citing one work does not build"; sed 's/^/    /' "$WORK/refs.log" >&2
+fi
+
 # The engine's suite compares with renderings recorded under one pandoc, so
 # under another a paper can fail that comparison and nothing else. Anything
 # beyond such failures, or a run that never reached its summary, is a failure.

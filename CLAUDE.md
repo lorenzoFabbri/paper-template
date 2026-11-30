@@ -8,7 +8,7 @@ This file is for developing the template. `make init` replaces it with a short `
 
 A paper template. The repository root is the paper — `main.md`, `paper.yml`, `references.bib`, `figures/`, `tables/` — and `engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine) as a git submodule, pinned to a tagged release. Someone clones this with `--recurse-submodules`, runs `make init`, and writes.
 
-What ships is a skeleton, not a worked example: `main.md` is headings and the supplement marker, `figures/`, `tables/` and `checklists/` are empty, and `references.bib` has no entries. Nothing invented, so nothing invented can survive into a submission bundle. The authoring syntax is documented in the table in `README.md`, and `.template/init-paper.sh` copies that table into the README it writes, which is the only reason a paper still has it after init. The table has no other copy, so a change to the syntax is made there.
+What ships is a skeleton, not a worked example: `main.md` is headings, a References heading over an empty `::: {#refs}` div, and the supplement marker, `figures/`, `tables/` and `checklists/` are empty, and `references.bib` has no entries. Nothing invented, so nothing invented can survive into a submission bundle. The authoring syntax is documented in the table in `README.md`, and `.template/init-paper.sh` copies that table into the README it writes, which is the only reason a paper still has it after init. The table has no other copy, so a change to the syntax is made there.
 
 Two properties are the point of the whole thing, and changes that weaken either are not worth making:
 

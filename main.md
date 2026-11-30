@@ -9,4 +9,9 @@
 
 # Discussion
 
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
 # Supplementary Material {#sec:supp}
