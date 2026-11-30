@@ -62,4 +62,4 @@ The sweep uses `grep -vxF`, not `for-each-ref --exclude`, which needs git 2.42 �
 
 A detached HEAD is not a refusal. `symbolic-ref --quiet` with a fallback branch name keeps `set -e` from killing the script there, and `git branch -M` then creates the branch that did not exist. Test it too, because a failure on this path comes after the filesystem has been rewritten.
 
-The commit itself is the last recoverable point. If it fails — a signing key that is not available, a hook — the ERR trap prints `git checkout -f <branch>`, which restores every file init wrote or deleted, `.template/` included.
+The commit itself is the last recoverable point. If it fails — a signing key that is not available, a hook — the ERR trap prints `git checkout -f <branch>`, which restores every file init wrote or deleted, `.template/` included. `make test-init` makes that commit fail with a signing program that always fails and runs the printed checkout. Every other commit in the tests is unsigned and skips hooks, through `GIT_CONFIG_COUNT`, so the developer's own signing set-up cannot fail a case.

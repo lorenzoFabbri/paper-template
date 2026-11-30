@@ -36,9 +36,14 @@ start() { case_name="$1"; echo "[test-init] $case_name"; }
 fail() { echo "[test-init] FAIL $case_name: $*" >&2; failures=$((failures + 1)); }
 check() { local what="$1"; shift; "$@" >/dev/null 2>&1 || fail "$what"; }
 
-# Local commits in the clones are test scaffolding, not the author's work, so
-# they are neither signed nor run through hooks.
-gitq() { git -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+# Every commit made here, init's own included, is throwaway, so none is signed
+# or run through hooks. Without this, init's commit takes the developer's global
+# settings, and a signing key behind a locked agent fails every case that
+# replaces the history. GIT_CONFIG_COUNT reaches each git this script and init
+# start, and overrides the global and repository configuration.
+export GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false \
+    GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
 
 # Point a repository's engine submodule at the local engine and check it out.
 local_engine() {
@@ -69,8 +74,8 @@ fresh_clone() {
     git -C "$d" remote set-url origin "$UPSTREAM"
     [[ "${2:-}" == no-engine ]] || local_engine "$d"
     overlay "$d"
-    gitq -C "$d" add -A
-    gitq -C "$d" diff --cached --quiet || gitq -C "$d" commit -qm 'working tree under test'
+    git -C "$d" add -A
+    git -C "$d" diff --cached --quiet || git -C "$d" commit -qm 'working tree under test'
 }
 
 answers=$'Title\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\naje\nvancouver\ncollection\n'
@@ -265,7 +270,7 @@ t="$WORK/table"
 fresh_clone "$t"
 awk '/^\| a Word paragraph style \|/ { print "| a row only this test writes | x |" } { print }' \
     "$t/README.md" > "$WORK/table.readme" && cat "$WORK/table.readme" > "$t/README.md"
-gitq -C "$t" commit -qam 'a row in the syntax table'
+git -C "$t" commit -qam 'a row in the syntax table'
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.want"
 if ! run_init "$t" "$WORK/table.log" "${answers}n"; then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/table.log" >&2
@@ -279,7 +284,7 @@ cmp -s "$WORK/table.want" "$WORK/table.got" || fail "the paper's table differs f
 start "a tag on a commit no remote holds is refused"
 t="$WORK/owntag"
 fresh_clone "$t"
-gitq -C "$t" commit -q --allow-empty -m 'my own work'
+git -C "$t" commit -q --allow-empty -m 'my own work'
 git -C "$t" tag mine
 if run_init "$t" "$WORK/owntag.log" "${answers}y"; then
     fail "init accepted a tag the author made"
@@ -308,7 +313,7 @@ refused() {
 }
 refused "a branch of the author's" 'refs/heads/mine' "${answers}y" git branch mine
 refused "a stash" 'refs/stash' "${answers}y" \
-    bash -c 'echo x >> main.md && git -c commit.gpgsign=false stash -q'
+    bash -c 'echo x >> main.md && git stash -q'
 refused "a dirty working tree" 'uncommitted changes' "${answers}y" \
     bash -c 'echo x >> main.md'
 refused "a journal with no profile" "no journal profile 'nosuch'" \
@@ -339,6 +344,31 @@ fi
 [[ "$(git -C "$t" for-each-ref --format='%(refname)' refs)" == refs/heads/main ]] || fail "stray refs survive"
 [[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
 
+############  A commit that fails is recoverable  ##########################
+
+# The commit is the last step the printed checkout can undo: a signing key that
+# is not available, here a signing program that always fails, must leave the
+# template's history, refs and origin as they were.
+start "a failed commit leaves the template recoverable"
+t="$WORK/nosign"
+fresh_clone "$t"
+before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)
+if GIT_CONFIG_COUNT=5 GIT_CONFIG_KEY_2=commit.gpgsign GIT_CONFIG_VALUE_2=true \
+       GIT_CONFIG_KEY_3=gpg.format GIT_CONFIG_VALUE_3=openpgp \
+       GIT_CONFIG_KEY_4=gpg.program GIT_CONFIG_VALUE_4="$(command -v false)" \
+       run_init "$t" "$WORK/nosign.log" "${answers}y"; then
+    fail "init succeeded although its commit could not be signed"
+fi
+restore=$(sed -n 's/^\[init\] *\(git -C .* checkout -f main\)$/\1/p' "$WORK/nosign.log")
+if [[ -z "$restore" ]]; then
+    fail "the failure does not print the checkout that restores the template"; sed 's/^/    /' "$WORK/nosign.log" >&2
+else
+    eval "$restore" >/dev/null 2>&1 || fail "the printed checkout does not run"
+fi
+[[ "$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)" == "$before" ]] \
+    || fail "the template's history, refs or origin changed"
+[[ -z "$(git -C "$t" status --porcelain)" ]] || fail "the printed checkout does not restore every file"
+
 ############  A clone without its engine  ##################################
 
 start "every target that needs the engine names it when it is missing"
@@ -364,11 +394,11 @@ make_study() {
     # The rule init's closing message asks the study's root to carry.
     printf 'build/\n' > "$s/.gitignore"
     mkdir -p "$s/analysis" && printf 'x <- 1\n' > "$s/analysis/model.R"
-    gitq -C "$s" add -A && gitq -C "$s" commit -qm 'Start the study'
+    git -C "$s" add -A && git -C "$s" commit -qm 'Start the study'
     if [[ "${2:-}" != no-engine ]]; then
         git -C "$s" -c protocol.file.allow=always submodule add -q "$ENGINE_SRC" engine
         git -C "$s/engine" checkout -q "$(git -C "$ENGINE_SRC" rev-parse HEAD)"
-        gitq -C "$s" add engine && gitq -C "$s" commit -qm 'Add the engine'
+        git -C "$s" add engine && git -C "$s" commit -qm 'Add the engine'
     fi
 }
 
@@ -472,7 +502,7 @@ grep -q 'names no journal' "$WORK/nojournal.log" || fail "make submit does not s
 compgen -G "$s/protocol/build/*.zip" >/dev/null && fail "make submit wrote a bundle with no journal"
 
 start "a co-author's clone of the study builds every document"
-gitq -C "$s" add manuscript protocol && gitq -C "$s" commit -qm 'Add the documents'
+git -C "$s" add manuscript protocol && git -C "$s" commit -qm 'Add the documents'
 [[ -z "$(git -C "$s" status --porcelain)" ]] || fail "building left the study's tree dirty"
 git -C "$s" ls-files | grep -q '/build/' && fail "a document's build/ was committed despite the study's ignore rule"
 c="$WORK/study-coauthor"
