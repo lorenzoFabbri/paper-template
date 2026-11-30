@@ -205,6 +205,8 @@ git -C "$t" for-each-ref --format='%(refname)' refs | grep -vxF refs/heads/main 
 check "engine is no longer a gitlink" bash -c "git -C '$t' ls-tree HEAD engine | grep -q '^160000 commit '"
 check ".gitmodules lost branch = release" bash -c "git -C '$t' cat-file -p HEAD:.gitmodules | grep -q 'branch = release'"
 check "the engine pin moved" bash -c "git -C '$t' submodule status | grep -q '^ [0-9a-f]\{40\} engine'"
+[[ "$(git -C "$t" ls-tree HEAD engine | awk '{ print $3 }')" == "$engine_under_test" ]] \
+    || fail "the commit's engine pin is not the one the clone had"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "working tree not clean after init"
 [[ "$(cat "$t/Makefile")" == "$(engine_makefile engine)" ]] \
     || fail "the paper's Makefile is not the one the engine's document.mk documents"
@@ -322,9 +324,17 @@ awk '/^\| a Word paragraph style \|/ { print "| a row only this test writes | x 
     "$t/README.md" > "$WORK/table.readme" && cat "$WORK/table.readme" > "$t/README.md"
 git -C "$t" commit -qam 'a row in the syntax table'
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.want"
+before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)
 if ! run_init "$t" "$WORK/table.log" "${answers}n"; then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/table.log" >&2
 fi
+# Declining the history replacement keeps history, refs and remotes, leaves
+# what init wrote uncommitted, and says what is still to do.
+[[ "$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)" == "$before" ]] \
+    || fail "declining changed the history, refs or remotes"
+[[ -n "$(git -C "$t" status --porcelain)" ]] || fail "declining left nothing to commit"
+grep -q 'git add -A && git commit' "$WORK/table.log" || fail "declining does not say to commit"
+grep -q 'repoint origin' "$WORK/table.log" || fail "declining does not say origin is still the template's"
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$t/README.md" > "$WORK/table.got"
 grep -q '^| a row only this test writes |' "$WORK/table.got" || fail "a row added to the template's table is missing"
 cmp -s "$WORK/table.want" "$WORK/table.got" || fail "the paper's table differs from the template's"
@@ -353,12 +363,12 @@ refused() {
     fresh_clone "$t"
     (cd "$t" && "$@") >/dev/null 2>&1
     local before
-    before=$(git -C "$t" status --porcelain; git -C "$t" stash list)
+    before=$(git -C "$t" status --porcelain; git -C "$t" stash list; git -C "$t" diff)
     if run_init "$t" "$t.log" "$input"; then
         fail "init did not refuse"
     fi
     grep -q "$expect" "$t.log" || { fail "the refusal does not say '$expect'"; sed 's/^/    /' "$t.log" >&2; }
-    [[ "$(git -C "$t" status --porcelain; git -C "$t" stash list)" == "$before" ]] \
+    [[ "$(git -C "$t" status --porcelain; git -C "$t" stash list; git -C "$t" diff)" == "$before" ]] \
         || fail "a refused init changed the working tree"
 }
 refused "a branch of the author's" 'refs/heads/mine' "${answers}y" git branch mine
@@ -382,6 +392,27 @@ refused "a document named after a folder that exists" "'protocol' already exists
     $'study\nprotocol\n'"${doc_answers}y" bash -c 'mkdir protocol && touch protocol/notes.txt'
 refused "a document name make cannot list" "'My' is not a document folder name" \
     $'study\nMy Doc\n'"${doc_answers}y" true
+refused "no Makefile at the root" 'does not look like the template' "${answers}y" \
+    bash -c 'git rm -q Makefile && git commit -qm "no Makefile"'
+refused "an engine/ that is not a submodule" 'not an initialised submodule' "${answers}y" \
+    rm -f engine/.git
+refused "an engine pinned to a commit no remote holds" 'on no branch or tag' "${answers}y" \
+    git -C engine commit -q --allow-empty -m 'unpublished'
+
+# With no identity in any configuration, git would make one up from the user
+# and host names; init refuses to commit under it.
+start "refuses: an identity git would make up"
+t="$WORK/noidentity"
+fresh_clone "$t"
+mkdir -p "$WORK/nohome"
+if HOME="$WORK/nohome" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+       run_init "$t" "$WORK/noidentity.log" "${answers}y"; then
+    fail "init did not refuse"
+fi
+grep -q 'set user.name and user.email' "$WORK/noidentity.log" \
+    || { fail "the refusal does not ask for an identity"; sed 's/^/    /' "$WORK/noidentity.log" >&2; }
+[[ -z "$(git -C "$t" status --porcelain)" ]] || fail "a refused init changed the working tree"
+
 refused "a document named twice" "'protocol' is named twice" \
     $'study\nprotocol protocol\n'"${doc_answers}y" true
 
@@ -622,7 +653,7 @@ start "a second document shares the study's engine"
 copy_template "$s" protocol
 # A protocol goes to no journal.
 protocol_answers=$'Title\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\nnone\nvancouver\ncollection\ny\n'
-if ! (make -C "$s/protocol" init <<< "$protocol_answers" >"$WORK/study2.log" 2>&1); then
+if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$s/protocol" init <<< "$protocol_answers" >"$WORK/study2.log" 2>&1); then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/study2.log" >&2
 fi
 doc_files_are "$s/protocol"
@@ -699,6 +730,18 @@ if make -C "$m" docx >"$WORK/results-missing.log" 2>&1; then
     fail "make docx builds with a key the results file does not hold"
 fi
 grep -q 'primary.hr resolves to nothing' "$WORK/results-missing.log" || fail "the build does not name the key it cannot fill"
+
+start "refuses: a document folder whose engine/ holds files"
+s="$WORK/study-strayengine"
+make_study "$s"
+copy_template "$s" manuscript
+touch "$s/manuscript/engine/notes.txt"
+if (make -C "$s/manuscript" init <<< "$study_answers" >"$WORK/study-strayengine.log" 2>&1); then
+    fail "init did not refuse"
+fi
+grep -q 'engine is not empty' "$WORK/study-strayengine.log" || fail "the refusal does not say engine/ is not empty"
+[[ -f "$s/manuscript/engine/notes.txt" && -f "$s/manuscript/.template/init-paper.sh" ]] \
+    || fail "a refused init removed files"
 
 start "refuses: a study with no engine at its root"
 s="$WORK/study-noengine"
@@ -785,12 +828,17 @@ cmp -s "$WORK/whole.want" "$WORK/whole.got" || fail "the study's README does not
 [[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
 [[ "$(git -C "$t" for-each-ref --format='%(refname)' refs)" == refs/heads/main ]] || fail "refs besides main survive"
 [[ -z "$(git -C "$t" remote)" ]] || fail "the template's origin survives"
+[[ "$(git -C "$t" ls-tree HEAD engine | awk '{ print $3 }')" == "$engine_under_test" ]] \
+    || fail "the study's engine pin is not the one the clone had"
 check "make docs fails in the study" make -C "$t" docs
 check "make lint fails in the study" make -C "$t" lint
 check "the study's repository check fails" make -C "$t" check-repository
 check "make check at the study's root did not run the engine's suite" suite_ran "$t"
 check "make -C manuscript submit fails" make -C "$t/manuscript" submit
-make -C "$t/protocol" submit >/dev/null 2>&1 && fail "make -C protocol submit packaged a document with no journal"
+if make -C "$t/protocol" submit >"$WORK/whole-submit.log" 2>&1; then
+    fail "make -C protocol submit packaged a document with no journal"
+fi
+grep -q 'names no journal' "$WORK/whole-submit.log" || fail "make -C protocol submit does not say it names no journal"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "building left the study's tree dirty"
 c="$WORK/whole-coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
@@ -798,7 +846,7 @@ check "make docs fails in a co-author's clone of the study" make -C "$c" docs
 
 start "a document added to a study init made"
 copy_template "$t" letter
-if ! (make -C "$t/letter" init <<< $'Letter\nShort\nName\ne\no\nAff\nnone\nvancouver\ncollection\n' >"$WORK/letter.log" 2>&1); then
+if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$t/letter" init <<< $'Letter\nShort\nName\ne\no\nAff\nnone\nvancouver\ncollection\n' >"$WORK/letter.log" 2>&1); then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/letter.log" >&2
 fi
 doc_files_are "$t/letter"
