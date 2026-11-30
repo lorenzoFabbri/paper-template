@@ -16,6 +16,29 @@ make init
 
 `make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal, citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
 
+## Start a document in a study repository
+
+A study repository holds several documents, one folder each (`protocol/`, `analysis-plan/` and `manuscript/`, say), beside the study's own code. Each folder has its own `paper.yml` and `main.md`, and all of them share one engine, the submodule at the study's root. Add that engine once, from the study's root, pinned to a release tag:
+
+```sh
+git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
+git -C engine checkout v3.3.0
+git add .gitmodules engine && git commit -m "Add manuscript-engine"
+```
+
+Then, for each document, copy the template into its folder without the template's git history, and run init there:
+
+```sh
+git clone --depth 1 https://github.com/lorenzoFabbri/paper-template.git manuscript
+rm -rf manuscript/.git
+make -C manuscript init
+git add manuscript && git commit -m "Start the manuscript"
+```
+
+Init sees that `manuscript/` is a subdirectory of an existing repository and acts on that folder alone. It asks the same nine questions and writes the same files, points the Makefile's `ENGINE` line at `../engine`, and removes the folder's copy of the template's `.gitmodules` and its empty `engine/`. It never touches the study's history, index or top-level files, never adds a submodule, and leaves the commit to you. It refuses, before writing anything, when the study has no initialised `engine/` at its root, and when `manuscript/` still holds the template's `.git`.
+
+Every target then runs from the study's root as `make -C manuscript <target>`, or as plain `make <target>` inside the folder. The commands that move the engine to a newer release, under "The engine" below, are run from the study's root and move every document at once.
+
 ## Write
 
 Prose lives in `main.md`. Everything after the `{#sec:supp}` heading is supplementary material: `make docx` builds it as its own document, and `make pdf` puts it after the main text in the same PDF.

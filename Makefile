@@ -166,6 +166,8 @@ lint-init: engine-present
 # Runs init on throwaway clones of the working tree and checks the result.
 test-init: engine-present
 	@"$(ROOT)/.template/test-init.sh"
-init: engine-present
+# No engine-present: in a study repository the engine is the study's, which
+# init finds and checks itself, and an empty engine/ beside it is expected.
+init:
 	@"$(ROOT)/.template/init-paper.sh" "$(ROOT)"
 # <<< template-init

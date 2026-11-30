@@ -10,7 +10,8 @@
 #
 # The engine comes from the local checkout rather than from GitHub, so the
 # test needs no network except where `make lint` fetches its pinned linters.
-# TEST_INIT_ENGINE names another engine repository to use instead.
+# TEST_INIT_ENGINE names another engine repository to use instead; the study
+# cases pin its current commit.
 #
 # Exit codes: 0 every case passed, 1 a case failed.
 
@@ -22,7 +23,12 @@ UPSTREAM=https://github.com/lorenzoFabbri/paper-template.git
 
 # An explicit template, because macOS mktemp ignores TMPDIR without one.
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/test-init.XXXXXX")
-trap 'rm -rf "$WORK"' EXIT
+# TEST_INIT_KEEP=1 keeps the clones for inspection and prints where they are.
+if [[ -n "${TEST_INIT_KEEP:-}" ]]; then
+    trap 'echo "[test-init] kept $WORK"' EXIT
+else
+    trap 'rm -rf "$WORK"' EXIT
+fi
 
 failures=0
 case_name=""
@@ -54,12 +60,14 @@ overlay() {
 }
 
 # A clone of the template as a user receives it, carrying the working tree.
+# fresh_clone <dir> [no-engine]: the second argument leaves engine/ empty, as
+# a clone without --recurse-submodules does.
 fresh_clone() {
     local d="$1"
     git clone -q --no-recurse-submodules "$SRC" "$d"
     git -C "$d" branch -M main
     git -C "$d" remote set-url origin "$UPSTREAM"
-    local_engine "$d"
+    [[ "${2:-}" == no-engine ]] || local_engine "$d"
     overlay "$d"
     gitq -C "$d" add -A
     gitq -C "$d" diff --cached --quiet || gitq -C "$d" commit -qm 'working tree under test'
@@ -232,6 +240,128 @@ if ! run_init "$t" "$WORK/oldgit.log" "${answers}y" "$WORK/shims/oldgit:$WORK/sh
 fi
 [[ "$(git -C "$t" for-each-ref --format='%(refname)' refs)" == refs/heads/main ]] || fail "stray refs survive"
 [[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
+
+############  A clone without its engine  ##################################
+
+start "every target that needs the engine names it when it is missing"
+t="$WORK/noengine"
+fresh_clone "$t" no-engine
+for target in docx pdf submit bib check lint init; do
+    if out=$(make -C "$t" "$target" 2>&1 </dev/null); then
+        fail "make $target succeeded with an empty engine/"
+    elif ! grep -q 'engine/ is empty' <<< "$out"; then
+        fail "make $target failed without naming the engine: $(head -1 <<< "$out")"
+    fi
+done
+[[ -z "$(git -C "$t" status --porcelain)" ]] || fail "a refused target changed the working tree"
+
+############  Study repositories  ##########################################
+
+# A study repository: files of its own, a commit, and the one engine at its
+# root, pinned to the engine source's current commit.
+make_study() {
+    local s="$1"
+    git init -q -b main "$s"
+    printf '# A study\n' > "$s/README.md"
+    mkdir -p "$s/analysis" && printf 'x <- 1\n' > "$s/analysis/model.R"
+    gitq -C "$s" add -A && gitq -C "$s" commit -qm 'Start the study'
+    if [[ "${2:-}" != no-engine ]]; then
+        git -C "$s" -c protocol.file.allow=always submodule add -q "$ENGINE_SRC" engine
+        git -C "$s/engine" checkout -q "$(git -C "$ENGINE_SRC" rev-parse HEAD)"
+        gitq -C "$s" add engine && gitq -C "$s" commit -qm 'Add the engine'
+    fi
+}
+
+# The template as the README tells an author to fetch it into a study: a
+# shallow clone with its .git removed, leaving an empty engine/ and the
+# template's .gitmodules in the folder.
+copy_template() {
+    local s="$1" folder="$2"
+    git clone -q --depth 1 --no-recurse-submodules "file://$WORK/fresh-src" "$s/$folder"
+    rm -rf "${s:?}/$folder/.git"
+}
+
+# Everything that belongs to the study rather than to the document folders.
+study_state() {
+    local s="$1"
+    git -C "$s" rev-parse HEAD
+    git -C "$s" for-each-ref --format='%(refname) %(objectname)'
+    git -C "$s" ls-files --stage
+    git -C "$s" status --porcelain -- . ':!manuscript' ':!protocol'
+    cat "$s/README.md" "$s/.gitmodules" "$s/analysis/model.R" 2>/dev/null
+}
+
+study_answers="${answers}y"
+fresh_clone "$WORK/fresh-src"
+
+start "a document in a study repository"
+s="$WORK/study"
+make_study "$s"
+copy_template "$s" manuscript
+before=$(study_state "$s")
+if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$s/manuscript" init <<< "$study_answers" >"$WORK/study.log" 2>&1); then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/study.log" >&2
+fi
+[[ "$(study_state "$s")" == "$before" ]] || fail "init changed the study's history, index or top-level files"
+[[ -e "$s/manuscript/.gitmodules" ]] && fail "the template's .gitmodules survives in manuscript/"
+[[ -e "$s/manuscript/engine" ]] && fail "an engine/ survives in manuscript/"
+[[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
+    || fail "the study does not have exactly one submodule"
+grep -qx 'ENGINE := \.\./engine' "$s/manuscript/Makefile" || fail "the Makefile's ENGINE is not ../engine"
+for gone in .claude CHANGELOG.md .github .template; do
+    [[ -e "$s/manuscript/$gone" ]] && fail "manuscript/$gone survives init"
+done
+grep -q 'make -C manuscript <target>' "$s/manuscript/CLAUDE.md" || fail "the document's CLAUDE.md does not say how to build from the study's root"
+grep -qF "\`../engine\`" "$s/manuscript/CLAUDE.md" || fail "the document's CLAUDE.md does not name ../engine"
+grep -q 'make -C manuscript <target>' "$s/manuscript/README.md" || fail "the document's README does not say how to build from the study's root"
+grep -q 'git add manuscript' "$WORK/study.log" || fail "init does not tell the author to commit the folder"
+for target in docx pdf submit lint; do
+    check "make -C manuscript $target fails from the study's root" make -C "$s/manuscript" "$target"
+done
+check "make -C manuscript check did not run the engine's suite" suite_ran "$s/manuscript"
+
+start "a second document shares the study's engine"
+copy_template "$s" protocol
+if ! (make -C "$s/protocol" init <<< "$study_answers" >"$WORK/study2.log" 2>&1); then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/study2.log" >&2
+fi
+grep -qx 'ENGINE := \.\./engine' "$s/protocol/Makefile" || fail "the Makefile's ENGINE is not ../engine"
+check "make -C protocol docx fails" make -C "$s/protocol" docx
+[[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
+    || fail "the study does not have exactly one submodule"
+
+start "a co-author's clone of the study builds every document"
+gitq -C "$s" add manuscript protocol && gitq -C "$s" commit -qm 'Add the documents'
+[[ -z "$(git -C "$s" status --porcelain)" ]] || fail "building left the study's tree dirty"
+c="$WORK/study-coauthor"
+git clone -q --no-recurse-submodules "$s" "$c" && local_engine "$c"
+check "make -C manuscript docx fails in a co-author's clone" make -C "$c/manuscript" docx
+check "make -C protocol pdf fails in a co-author's clone" make -C "$c/protocol" pdf
+
+start "refuses: a study with no engine at its root"
+s="$WORK/study-noengine"
+make_study "$s" no-engine
+copy_template "$s" manuscript
+listing=$(cd "$s" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)
+if (make -C "$s/manuscript" init <<< "$study_answers" >"$WORK/study-noengine.log" 2>&1); then
+    fail "init did not refuse"
+fi
+grep -q 'git submodule add' "$WORK/study-noengine.log" || fail "the refusal does not say how to add the engine"
+[[ "$(cd "$s" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)" == "$listing" ]] \
+    || fail "a refused init changed files"
+
+start "refuses: a clone of the template, with its .git, inside a study"
+s="$WORK/study-nested"
+make_study "$s"
+git clone -q --no-recurse-submodules "$WORK/fresh-src" "$s/manuscript"
+local_engine "$s/manuscript"
+before=$(git -C "$s/manuscript" rev-parse HEAD; git -C "$s/manuscript" status --porcelain)
+if (cd "$s/manuscript" && ./.template/init-paper.sh "$s/manuscript" <<< "$study_answers" >"$WORK/study-nested.log" 2>&1); then
+    fail "init did not refuse"
+fi
+grep -q 'git repository of its own' "$WORK/study-nested.log" || fail "the refusal does not say why"
+[[ "$(git -C "$s/manuscript" rev-parse HEAD; git -C "$s/manuscript" status --porcelain)" == "$before" ]] \
+    || fail "a refused init changed the nested clone"
 
 echo
 if [[ $failures -gt 0 ]]; then

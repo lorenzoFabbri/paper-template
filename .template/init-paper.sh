@@ -41,28 +41,99 @@ die() {
 ############################  Phase 0 — checks  ###############################
 
 cd "$ROOT"
+# Physical, so it compares equal to what git reports for the same directory
+# when the path runs through a symlink (/tmp on macOS).
+ROOT=$(pwd -P)
 
 [[ -f "$ROOT/Makefile" ]] || die "$ROOT does not look like the template (no Makefile)."
+
+# Two layouts. A paper at the root of its own repository owns that repository,
+# its engine at engine/, and may have its history replaced. A document in a
+# subdirectory of an existing repository (a study repository holding
+# protocol/, analysis-plan/ and manuscript/) owns only its folder: the history,
+# the index, the top-level files and the one engine at the study's root belong
+# to the study, and init touches none of them.
+_top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)
+study=0
+if [[ -n "$_top" && "$_top" != "$ROOT" ]]; then
+    study=1
+elif [[ -n "$_top" ]]; then
+    # A clone of the template inside a study is a repository of its own, which
+    # the study would carry as an embedded repository rather than as files.
+    _outer=$(git -C "$ROOT/.." rev-parse --show-toplevel 2>/dev/null || true)
+    if [[ -n "$_outer" && -f "$_outer/engine/run-pipeline.sh" ]]; then
+        die "$ROOT is a git repository of its own, inside the study repository $_outer.
+       Copy the template into the study without its .git (README.md, 'Start a document in
+       a study repository'), then run init again."
+    fi
+fi
+
+if [[ $study -eq 1 ]]; then
+    engine_dir="$_top/engine"
+    rel=${ROOT#"$_top"/}
+    # One ../ per directory between this folder and the study's root.
+    engine_rel="$(printf '%s' "$rel" | sed 's|[^/][^/]*|..|g')/engine"
+    engine_name="the study's engine/ (at $engine_dir)"
+    # A copy of the template brings an empty engine/ of its own, and its own
+    # .gitmodules naming it. Both go; anything else in that engine/ is not the
+    # template's to delete.
+    if [[ -d "$ROOT/engine" && -n "$(ls -A "$ROOT/engine")" ]]; then
+        die "$ROOT/engine is not empty. A document in a study repository uses the study's
+       engine at $engine_dir; move $ROOT/engine out of the way, then run init again."
+    fi
+else
+    engine_dir="$ROOT/engine"
+    engine_rel=engine
+    engine_name="engine/"
+fi
+
+# An empty engine is the usual case, a clone without --recurse-submodules,
+# and the message names it as such.
+if [[ ! -f "$engine_dir/run-pipeline.sh" ]]; then
+    if [[ $study -eq 1 ]]; then
+        die "$engine_name is missing or empty. A document shares the engine at the study's
+       root. Add it there once, from $_top:
+         git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
+         git -C engine checkout <release tag>
+         git add .gitmodules engine && git commit -m 'Add manuscript-engine'
+       or, if it is already recorded, run 'git submodule update --init'."
+    fi
+    die "engine/ is empty — the engine is a git submodule. Run 'git submodule update --init' first."
+fi
 
 # Not `git -C engine rev-parse --git-dir`: that exits 0 whether engine/ is a
 # real submodule, an ordinary directory whose .git was removed, or an empty
 # one, because it walks up and finds the superproject's. Every later
-# `git -C engine ...` would then answer about the paper — the pin check below
-# read the paper's own HEAD and passed on it. Asking which working tree the
+# `git -C engine ...` would then answer about the paper, and the pin check
+# below would read the paper's own HEAD and pass. Asking which working tree the
 # engine considers its superproject distinguishes all three.
-_top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)
-_sup=$(git -C "$ROOT/engine" rev-parse --show-superproject-working-tree 2>/dev/null || true)
+_sup=$(git -C "$engine_dir" rev-parse --show-superproject-working-tree 2>/dev/null || true)
 if [[ -z "$_sup" || "$_sup" != "$_top" ]]; then
-    die "engine/ is not an initialised submodule. Run 'git submodule update --init' first."
+    die "$engine_name is not an initialised submodule of $_top. Run 'git submodule update --init' first."
 fi
-[[ -f "$ROOT/engine/run-pipeline.sh" ]] || die "engine/ is incomplete; run 'git submodule update --init'."
+
+# The pin has to be reachable from a ref the engine's remote advertises, or
+# `git clone --recurse-submodules` of this paper fails for everyone except
+# this machine — and it will keep building here, so nobody notices. Answered
+# from refs already on disk, so this needs no network.
+sha=$(git -C "$engine_dir" rev-parse HEAD)
+if [[ -z "$(git -C "$engine_dir" branch -r --contains "$sha" 2>/dev/null)" ]] &&
+   [[ -z "$(git -C "$engine_dir" tag --points-at "$sha" 2>/dev/null)" ]]; then
+    echo "[init] ERROR: $engine_name is pinned to $sha," >&2
+    echo "[init]        which is on no branch or tag of the engine's remote." >&2
+    echo "[init]        Nobody else could clone this paper. Run" >&2
+    echo "[init]        'git submodule update --init' to return to the recorded pin." >&2
+    exit 2
+fi
 
 in_git=0
 branch=""
 drop_origin=0
 skip_gc=0
+origin_url=$(git -C "$ROOT" remote get-url origin 2>/dev/null || true)
 
-if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && git -C "$ROOT" rev-parse HEAD >/dev/null 2>&1; then
+if [[ $study -eq 0 ]] &&
+   git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && git -C "$ROOT" rev-parse HEAD >/dev/null 2>&1; then
     in_git=1
 
     # --quiet, or a detached HEAD makes this assignment fail and set -e kills
@@ -111,20 +182,6 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && git -C "$ROOT" rev-pars
         die "the working tree has uncommitted changes; commit or discard them first."
     fi
 
-    # The pin has to be reachable from a ref the engine's remote advertises, or
-    # `git clone --recurse-submodules` of this paper fails for everyone except
-    # this machine — and it will keep building here, so nobody notices. Answered
-    # from refs already on disk, so this needs no network.
-    sha=$(git -C "$ROOT/engine" rev-parse HEAD)
-    if [[ -z "$(git -C "$ROOT/engine" branch -r --contains "$sha" 2>/dev/null)" ]] &&
-       [[ -z "$(git -C "$ROOT/engine" tag --points-at "$sha" 2>/dev/null)" ]]; then
-        echo "[init] ERROR: engine/ is pinned to $sha," >&2
-        echo "[init]        which is on no branch or tag of the engine's remote." >&2
-        echo "[init]        Nobody else could clone this paper. Run" >&2
-        echo "[init]        'git submodule update --init' to return to the recorded pin." >&2
-        exit 2
-    fi
-
     # If THIS repository borrows objects from another, `gc --prune=now` can
     # delete objects the lender's other borrowers still need; git does not
     # protect them. The engine's own alternates file is irrelevant here:
@@ -140,7 +197,6 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && git -C "$ROOT" rev-pars
     # template. A fork is the author's own, so the match is deliberately narrow:
     # the exact upstream path, not the word anywhere in the URL.
     # Both separators: HTTPS puts a slash before the owner, SSH a colon.
-    origin_url=$(git -C "$ROOT" remote get-url origin 2>/dev/null || true)
     case "${origin_url%.git}" in
         *[:/]lorenzoFabbri/paper-template) drop_origin=1 ;;
     esac
@@ -182,10 +238,10 @@ collection=$(ask "Zotero collection path")
 
 # Both name a file in the engine. Unchecked, a wrong answer surfaces two builds
 # later as a packaging error or a silently reformatted bibliography.
-[[ -f "$ROOT/engine/styles/submission-rules/$journal.yml" ]] || die "no journal profile '$journal'.
-       Available: $(keys_of "$ROOT"/engine/styles/submission-rules/*.yml)"
-[[ -f "$ROOT/engine/styles/$csl.csl" ]] || die "no citation style '$csl'.
-       Available: $(keys_of "$ROOT"/engine/styles/*.csl)"
+[[ -f "$engine_dir/styles/submission-rules/$journal.yml" ]] || die "no journal profile '$journal'.
+       Available: $(keys_of "$engine_dir"/styles/submission-rules/*.yml)"
+[[ -f "$engine_dir/styles/$csl.csl" ]] || die "no citation style '$csl'.
+       Available: $(keys_of "$engine_dir"/styles/*.csl)"
 
 #######################  Phase 2 — files, in memory  ##########################
 
@@ -245,14 +301,16 @@ new_paper_yml=$(print_paper_yml)
 # dropped the template's remote, this paper has no URL yet, and inventing one
 # would be worse than saying so. Each branch carries its own lead-in, so neither
 # leaves a colon introducing the wrong kind of thing.
+repo_noun="paper"
+[[ $study -eq 1 ]] && repo_noun="study"
 if [[ $drop_origin -eq 0 && -n "${origin_url:-}" ]]; then
-    clone_block="Co-authors clone it with:
+    clone_block="Co-authors clone the $repo_noun with:
 
 \`\`\`sh
 git clone --recurse-submodules $origin_url
 \`\`\`"
 else
-    clone_block="This paper has no remote yet. Once it has one, co-authors clone it with \`git clone --recurse-submodules\`, giving that URL."
+    clone_block="This $repo_noun has no remote yet. Once it has one, co-authors clone it with \`git clone --recurse-submodules\`, giving that URL."
 fi
 
 # The authoring syntax has one home, the table in the template's README, and
@@ -292,6 +350,13 @@ make clean      # remove build/
 ```
 
 Outputs land in `build/`, which is not tracked.
+MARKDOWN
+    # The backticks in these strings are Markdown, printed as they stand.
+    # shellcheck disable=SC2016
+    if [[ $study -eq 1 ]]; then
+        printf '\nThis document is the `%s/` folder of a study repository. From the study'"'"'s root, run each target as `make -C %s <target>`.\n' "$rel" "$rel"
+    fi
+    cat <<'MARKDOWN'
 
 ## Revision
 
@@ -299,15 +364,27 @@ Outputs land in `build/`, which is not tracked.
 
 ## The engine
 
+MARKDOWN
+    # shellcheck disable=SC2016
+    if [[ $study -eq 1 ]]; then
+        printf 'The build machinery is the study'"'"'s git submodule at its root, `engine/`, which this folder reaches as `%s` and every document in the study shares. It is pinned to one tagged release and is not part of the study'"'"'s history beyond the commit it points at, so this document builds the same way in five years as it does today. Never edit anything under it.\n' "$engine_rel"
+    else
+        cat <<'MARKDOWN'
 `engine/` is a git submodule holding the build machinery, pinned to one tagged release. It is not part of this repository beyond the commit it points at, so this paper builds the same way in five years as it does today.
+MARKDOWN
+    fi
+    cat <<'MARKDOWN'
 
 **Co-authors clone with submodules**, or `engine/` arrives empty and every target that needs it refuses to run. Someone who has already cloned without it can run `git submodule update --init`, and after any `git pull` that moves the pin, `git submodule update --init --recursive` — a plain pull leaves the old engine in place and the paper still builds, silently, against it.
 
 MARKDOWN
     printf '%s\n' "$clone_block"
+    if [[ $study -eq 1 ]]; then
+        printf '\nTo move the study to a newer engine, a deliberate act that moves every document in it and never something a build does, run from the study'"'"'s root:\n'
+    else
+        printf '\nTo move this paper to a newer engine — a deliberate act, never something a build does:\n'
+    fi
     cat <<'MARKDOWN'
-
-To move this paper to a newer engine — a deliberate act, never something a build does:
 
 ```sh
 git submodule update --remote engine
@@ -329,21 +406,41 @@ new_readme=$(print_readme)
 # Command substitution strips the trailing blank line the deleted block leaves.
 new_makefile=$(sed '/^# >>> template-init$/,/^# <<< template-init$/d' "$ROOT/Makefile")
 
+# A document in a study repository reaches the study's engine through ENGINE,
+# the one line of the Makefile that names it.
+if [[ $study -eq 1 ]]; then
+    [[ "$(grep -c '^ENGINE := engine$' <<< "$new_makefile")" -eq 1 ]] \
+        || die "the Makefile has no single 'ENGINE := engine' line to point at $engine_rel."
+    # sed, not ${//}: the match is anchored to the start of a line.
+    # shellcheck disable=SC2001
+    new_makefile=$(sed "s|^ENGINE := engine\$|ENGINE := $engine_rel|" <<< "$new_makefile")
+fi
+
 # The template's CLAUDE.md is about developing the template. The paper gets a
 # short one about writing it, and no .claude/settings.json: in a study
 # repository a settings file in a document folder is never read by a session
 # started at the study's root, while a nested CLAUDE.md is loaded as soon as
 # Claude touches a file beside it.
+if [[ $study -eq 1 ]]; then
+    claude_what="This folder, \`$rel/\`, is one document of a study repository, written in Markdown and built by manuscript-engine. \`README.md\` here is its documentation."
+    claude_engine="- \`$engine_rel\` is the study's git submodule of manuscript-engine, pinned to a tagged release and shared by every document in the study."
+    claude_where="- Run every target below from this folder, or from the study's root as \`make -C $rel <target>\`."
+else
+    claude_what="This repository is one paper, written in Markdown and built by manuscript-engine. \`README.md\` is its documentation."
+    claude_engine="- \`engine/\` is a git submodule pinned to a tagged release of manuscript-engine."
+    claude_where=""
+fi
 print_claude_md() {
+    printf '# Writing this paper\n\n%s\n\n' "$claude_what"
     cat <<'MARKDOWN'
-# Writing this paper
-
-This repository is one paper, written in Markdown and built by manuscript-engine. `README.md` is its documentation.
-
 - Prose is in `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
 - The authoring syntax (citations, figures, tables, the supplement boundary, checklist anchors, Word styles, notes to co-authors) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
 - `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
-- `engine/` is a git submodule pinned to a tagged release of manuscript-engine. Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned here with the commands in `README.md`.
+MARKDOWN
+    # shellcheck disable=SC2016
+    printf '%s Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.\n' "$claude_engine"
+    [[ -n "$claude_where" ]] && printf '%s\n' "$claude_where"
+    cat <<'MARKDOWN'
 - `make docx` builds `build/main.docx` and `build/supplement.docx`, `make pdf` builds `build/main.pdf`, and `make submit` packages the bundle for the journal in `paper.yml`. `make check` runs the engine's test suite, `make lint` checks `paper.yml`, and `make clean` removes `build/`, which is not tracked.
 - `make bib` rewrites `references.bib` from Zotero, and `make docx-live` needs Zotero running. Both reach Zotero on 127.0.0.1:23119; no other target uses the network.
 MARKDOWN
@@ -353,13 +450,22 @@ new_claude_md=$(print_claude_md)
 ##########################  Phase 3 — filesystem  #############################
 
 trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
-      echo "[init]        git -C \"$ROOT\" checkout HEAD -- ." >&2' ERR
+      echo "[init]        git -C \"$ROOT\" checkout HEAD -- ." >&2
+      [[ $study -eq 1 ]] && echo "[init]        or, if the template was never committed here, copy it in again." >&2' ERR
 
 # Written in place rather than moved over, so each file keeps its mode.
 printf '%s\n' "$new_paper_yml" > "$ROOT/paper.yml"
 printf '%s\n' "$new_readme" > "$ROOT/README.md"
 printf '%s\n' "$new_makefile" > "$ROOT/Makefile"
 printf '%s\n' "$new_claude_md" > "$ROOT/CLAUDE.md"
+
+# The study's .gitmodules, at its root, records its one engine. The template's
+# copy names a submodule at <folder>/engine that a document in a study never
+# has, and its empty engine/ is what phase 0 found nothing in.
+if [[ $study -eq 1 ]]; then
+    rm -f "$ROOT/.gitmodules"
+    [[ -d "$ROOT/engine" ]] && rmdir "$ROOT/engine"
+fi
 
 # .github goes too: the workflow tests the template — that `make init` exists
 # and that no example content survives — and a paper has neither. Left behind,
@@ -379,7 +485,11 @@ echo "  wrote    README.md"
 echo "  wrote    CLAUDE.md, about writing this paper"
 echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
 echo "  removed  the init target from the Makefile"
-echo "  kept     engine/ at $(git -C "$ROOT/engine" describe --tags 2>/dev/null || echo 'its pinned commit')"
+if [[ $study -eq 1 ]]; then
+    echo "  removed  this folder's .gitmodules and empty engine/"
+    echo "  set      ENGINE := $engine_rel in the Makefile"
+fi
+echo "  kept     $engine_name at $(git -C "$engine_dir" describe --tags 2>/dev/null || echo 'its pinned commit')"
 
 ##############################  Phase 4 — git  ################################
 
@@ -474,5 +584,17 @@ if [[ $in_git -eq 1 ]]; then
     fi
 fi
 
-echo
-echo "Next: write main.md, then 'make docx'."
+# The study's history and index are the study's: init has written files in
+# this folder and nothing else, and committing them is the author's act.
+if [[ $study -eq 1 ]]; then
+    echo
+    echo "  left the study's history, index and top-level files as they were"
+    echo
+    echo "  Still to do, from $_top:"
+    echo "               git add $rel && git commit"
+    echo
+    echo "Next: write $rel/main.md, then 'make -C $rel docx'."
+else
+    echo
+    echo "Next: write main.md, then 'make docx'."
+fi
