@@ -1,26 +1,33 @@
 # Build targets for a paper. Run `make help` for the list.
 #
 # Every setting comes from paper.yml. There are no variables to pass on the
-# command line and none to edit here.
+# command line, and the one line here that names a path, ENGINE, is written
+# by init.
 #
-# engine/ is a git submodule pinned to a tagged release. It is not part of this
-# repository's history beyond the commit it points at, so a paper builds the
-# same way in five years as it does today.
+# The engine is a git submodule pinned to a tagged release. It is not part of
+# this repository's history beyond the commit it points at, so a paper builds
+# the same way in five years as it does today.
 
 # CURDIR rather than $(abspath $(MAKEFILE_LIST)): make's path functions split
 # their argument on whitespace, so a paper kept under "My Papers/" would
-# otherwise resolve to nothing.
+# otherwise resolve to nothing. It is also why `make -C <folder>` works from
+# anywhere.
 ROOT := $(CURDIR)
-ENGINE := $(ROOT)/engine
+
+# Where the engine sits, relative to this folder. A paper at the root of its
+# own repository has it at engine; a document in a study repository shares the
+# study's single engine, one level up at ../engine.
+ENGINE := engine
+ENGINE_DIR := $(ROOT)/$(ENGINE)
 BUILD := $(ROOT)/build
 
 PAPER_YML := $(ROOT)/paper.yml
 MAIN_MD := $(ROOT)/main.md
 REFERENCES_BIB := $(ROOT)/references.bib
 
-DRIVER := $(ENGINE)/run-pipeline.sh
-PACKAGER := $(ENGINE)/rename_for_submission.py
-PIPELINE_YML := $(ENGINE)/pipeline.yml
+DRIVER := $(ENGINE_DIR)/run-pipeline.sh
+PACKAGER := $(ENGINE_DIR)/rename_for_submission.py
+PIPELINE_YML := $(ENGINE_DIR)/pipeline.yml
 
 # Read once, with := rather than =, so yq runs a fixed number of times instead
 # of once per expansion.
@@ -29,7 +36,7 @@ CSL_NAME := $(shell yq -r '.build.csl // ""' "$(PAPER_YML)" 2>/dev/null)
 TYPST_THEME := $(shell yq -r '.build.typst-theme // ""' "$(PAPER_YML)" 2>/dev/null)
 ZOTERO_COLLECTION := $(shell yq -r '.build.zotero-collection // ""' "$(PAPER_YML)" 2>/dev/null)
 
-CSL_FILE := $(ENGINE)/styles/$(CSL_NAME).csl
+CSL_FILE := $(ENGINE_DIR)/styles/$(CSL_NAME).csl
 
 # A reference-doc.docx beside paper.yml overrides the engine's; without either,
 # pandoc's built-in DOCX styles are used. Which of the three applies is decided
@@ -60,12 +67,12 @@ help:
 		&& echo "make init       turn this template into your paper (run once, first)" \
 		|| true
 
-# Cloning without --recurse-submodules leaves engine/ an empty directory, and
-# every target below would otherwise fail with a bare "No such file or
+# Cloning without --recurse-submodules leaves the engine an empty directory,
+# and every target below would otherwise fail with a bare "No such file or
 # directory" from the shell.
 engine-present:
 	@test -f "$(DRIVER)" || { \
-		echo "[paper] ERROR: engine/ is empty — the engine is a git submodule." >&2; \
+		echo "[paper] ERROR: $(ENGINE)/ is empty — the engine is a git submodule." >&2; \
 		echo "[paper]        Run: git submodule update --init" >&2; exit 1; }
 
 # yq reads build.journal and build.csl, so a missing yq surfaces as an empty
@@ -115,13 +122,13 @@ pdf: precheck
 
 bib: engine-present have-yq
 	@test -n "$(ZOTERO_COLLECTION)" || { echo "[paper] ERROR: set build.zotero-collection in paper.yml" >&2; exit 1; }
-	@"$(ENGINE)/refresh-bib.sh" "$(ZOTERO_COLLECTION)" "$(REFERENCES_BIB)"
+	@"$(ENGINE_DIR)/refresh-bib.sh" "$(ZOTERO_COLLECTION)" "$(REFERENCES_BIB)"
 
 # The journal is checked before the build, so a missing key fails in a second
 # rather than after two pandoc runs.
 submit: engine-present have-yq
 	@test -n "$(JOURNAL)" || { echo "[paper] ERROR: set build.journal in paper.yml" >&2; exit 1; }
-	@test -f "$(ENGINE)/styles/submission-rules/$(JOURNAL).yml" || { echo "[paper] ERROR: no profile for journal '$(JOURNAL)'" >&2; exit 1; }
+	@test -f "$(ENGINE_DIR)/styles/submission-rules/$(JOURNAL).yml" || { echo "[paper] ERROR: no profile for journal '$(JOURNAL)'" >&2; exit 1; }
 	@$(MAKE) --no-print-directory docx
 	@python3 "$(PACKAGER)" --paper-root "$(ROOT)" --journal "$(JOURNAL)" \
 		--out "$(BUILD)/submission-$(JOURNAL).zip"
@@ -134,10 +141,10 @@ submit: engine-present have-yq
 # Recording the goldens again is `make check-regenerate` in the engine's own
 # repository. It rewrites files this paper does not own.
 check: engine-present
-	@"$(ENGINE)/tests/run-tests.sh"
+	@"$(ENGINE_DIR)/tests/run-tests.sh"
 
 lint: engine-present
-	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE)/.yamllint" "$(PAPER_YML)"
+	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE_DIR)/.yamllint" "$(PAPER_YML)"
 	@echo "[paper] lint clean"
 
 clean:
@@ -155,7 +162,7 @@ lint: lint-init
 lint-init: engine-present
 	@uvx --quiet --from "$(SHELLCHECK)" shellcheck --shell=bash \
 		"$(ROOT)/.template/init-paper.sh" "$(ROOT)/.template/test-init.sh"
-	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE)/.yamllint" "$(ROOT)/.github/workflows/"
+	@uvx --quiet "$(YAMLLINT)" -c "$(ENGINE_DIR)/.yamllint" "$(ROOT)/.github/workflows/"
 # Runs init on throwaway clones of the working tree and checks the result.
 test-init: engine-present
 	@"$(ROOT)/.template/test-init.sh"

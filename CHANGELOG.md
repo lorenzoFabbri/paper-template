@@ -14,6 +14,7 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 - Init copies the authoring-syntax table from the template's README into the paper's, instead of writing a second copy of it that a change to the README would leave behind.
 - Init writes a `CLAUDE.md` of a dozen lines for the paper, naming where the authoring syntax is documented, `paper.yml` as the only settings file, the rule never to edit `engine/`, and the build targets. It writes no `.claude/settings.json`.
 - The template's own `.claude/settings.json` allows exact `make` targets and the engine's two named scripts instead of any `make`, `python3` or `uvx` command, and denies `make init`, which on the template's checkout would rewrite the template.
+- The Makefile names the engine's directory, relative to the document folder, in one variable, `ENGINE`, which defaults to `engine`. A document whose engine sits one level up sets it to `../engine`, and every target, `make check` and `make lint` included, then works as `make -C <folder> <target>`.
 - `make test-init` runs init on throwaway clones of the working tree and checks what it leaves behind, replacing the manual procedure in `CLAUDE.md`.
 
 ## 1.0.0

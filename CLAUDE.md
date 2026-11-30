@@ -12,7 +12,7 @@ What ships is a skeleton, not a worked example: `main.md` is headings and the su
 
 Two properties are the point of the whole thing, and changes that weaken either are not worth making:
 
-**`paper.yml` is the only file a paper edits.** If a new setting appears, it goes in `paper.yml`, read by the Makefile with `yq` and handed to pandoc as `--metadata-file`. Do not add a Make variable, an environment variable or a second config file.
+**`paper.yml` is the only file a paper edits.** If a new setting appears, it goes in `paper.yml`, read by the Makefile with `yq` and handed to pandoc as `--metadata-file`. Do not add a Make variable, an environment variable or a second config file. The Makefile's `ENGINE` line is not a setting: it names where the engine sits relative to the document folder, `engine` for a paper at its repository's root, and init is what changes it.
 
 **A build touches nothing but the local machine.** No fetching styles, no checking for updates, no network. `make docx-live` and `make bib` talk to Zotero on `127.0.0.1:23119` and are the only exceptions; both fail with a clear message when it is not running. `git submodule update --remote` is an act the author takes deliberately, never something a target does.
 

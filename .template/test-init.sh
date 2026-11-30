@@ -128,6 +128,30 @@ c="$WORK/coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
 check "a co-author's clone does not build" make -C "$c" docx
 
+# The engine's suite compares with renderings recorded under one pandoc, so
+# under another a paper can fail that comparison and nothing else. Anything
+# beyond such failures, or a run that never reached its summary, is a failure.
+suite_ran() {
+    local out
+    out=$(make -C "$1" check 2>&1) && return 0
+    grep -q '^\[tests\] summary:' <<< "$out" || return 1
+    ! grep '^\[tests\] FAIL' <<< "$out" | grep -qv 'output differs from the recorded rendering'
+}
+
+############  A document one level below the engine it shares  #############
+
+start "a document whose engine is one level up"
+L="$WORK/layout"
+mkdir -p "$L/manuscript"
+cp "$WORK/fresh/Makefile" "$WORK/fresh/paper.yml" "$WORK/fresh/main.md" "$WORK/fresh/references.bib" "$L/manuscript/"
+ln -s "$WORK/fresh/engine" "$L/engine"
+grep -q '^ENGINE := engine$' "$L/manuscript/Makefile" || fail "the Makefile has no 'ENGINE := engine' line"
+awk '/^ENGINE := engine$/{ print "ENGINE := ../engine"; next } { print }' "$WORK/fresh/Makefile" > "$L/manuscript/Makefile"
+for target in docx pdf submit lint; do
+    check "make -C manuscript $target fails" make -C "$L/manuscript" "$target"
+done
+check "make -C manuscript check did not run the engine's suite" suite_ran "$L/manuscript"
+
 ############  The syntax table comes from the template's README  ############
 
 start "the paper's README carries the template README's syntax table"

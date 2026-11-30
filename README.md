@@ -103,7 +103,7 @@ build:
 
 ## The engine
 
-`engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine), carried as a git submodule and pinned to one tagged release. Pinning is the point: a change to the engine cannot reach a paper that did not ask for it. It fixes the engine, not the pandoc around it — `make check` is what tells you whether your toolchain has moved under you.
+`engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine), carried as a git submodule and pinned to one tagged release. Pinning is the point: a change to the engine cannot reach a paper that did not ask for it. It fixes the engine, not the pandoc around it — `make check` is what tells you whether your toolchain has moved under you. The Makefile names the engine's directory, relative to the paper, on its one `ENGINE :=` line, so every target works from anywhere as `make -C <paper> <target>`.
 
 To ask for it:
 
