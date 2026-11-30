@@ -109,7 +109,9 @@ docx-live: precheck
 		--pipeline "$(PIPELINE_YML)" --format docx --bib-mode live \
 		$(_DOCX_OPTS) --bibliography "$(REFERENCES_BIB)" \
 		--out-main "$(DOCX_MAIN)" --out-supplement "$(DOCX_SUPP)"
-	@echo "[paper] $(DOCX_MAIN) — open Zotero's document preferences once, then Refresh"
+	@echo "[paper] $(DOCX_MAIN)"
+	@echo "[paper] Before the first Refresh, install $(ENGINE)/styles/$(CSL_NAME).csl in Zotero once"
+	@echo "[paper] (Settings, Cite, Add from File…), or Zotero downloads a style of its id from zotero.org."
 
 pdf: precheck
 	@test -f "$(REFERENCES_BIB)" || { echo "[paper] ERROR: references.bib missing; run 'make bib'" >&2; exit 1; }

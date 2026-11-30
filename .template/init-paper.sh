@@ -392,7 +392,7 @@ Every build stops rather than print a number it cannot trace: when a result span
 
 ## Revision
 
-`make docx-live` builds a DOCX whose citations are real Zotero fields rather than formatted text, so co-authors can add and refresh references in Word. Open Zotero's document preferences once before the first Refresh. It needs Zotero running with Better BibTeX.
+`make docx-live` builds a DOCX whose citations are real Zotero fields rather than formatted text, so co-authors can add and refresh references in Word. It needs Zotero running with Better BibTeX. Before the first Refresh, install the engine's copy of the citation style in Zotero once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names. Without it, Zotero downloads a style of the same id from zotero.org on the first Refresh, without asking, and opening the document preferences first does not prevent that.
 
 ## The engine
 

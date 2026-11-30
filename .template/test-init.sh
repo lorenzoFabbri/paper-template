@@ -126,6 +126,12 @@ got=$(git -C "$t" ls-files | LC_ALL=C sort)
 grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
 grep -q 'split into its own document' "$t/README.md" && fail "the paper's README says the PDF splits the supplement"
 grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
+# Opening Zotero's document preferences does not stop a style download, since
+# Zotero checks the style before it shows them; installing the CSL file does.
+grep -q 'Add from File' "$t/README.md" || fail "the paper's README does not say to install the CSL file in Zotero"
+# shellcheck disable=SC2016  # the Makefile's own text, not a shell expansion
+grep -qF 'install $(ENGINE)/styles/$(CSL_NAME).csl in Zotero' "$t/Makefile" \
+    || fail "make docx-live does not say to install the CSL file in Zotero"
 for tool in pdftotext unzip curl; do
     grep -q "$tool" "$t/README.md" || fail "the paper's README does not list $tool"
 done

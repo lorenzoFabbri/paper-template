@@ -118,7 +118,7 @@ Once reviews come back, the document usually stops being Markdown and becomes a 
 
 `make docx-live` builds for that handoff. Its citations are Zotero field codes rather than formatted text, so anyone with Zotero and the Word plugin can insert, refresh and restyle references inside the document. It needs Zotero running with Better BibTeX, and it is the one build that is not reproducible offline.
 
-Open Zotero's document preferences once in the delivered file before the first Refresh. Until you do, each citation shows as `<Do Zotero Refresh: …>`, which is the placeholder Word replaces.
+Before the first Refresh, install the engine's copy of the paper's citation style in Zotero, once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names, `engine/styles/vancouver.csl` for the default; every later document in that style then refreshes directly. The live DOCX names its style by the id that file declares, and a Zotero with no installed style of that id downloads one from zotero.org on the first Refresh, without asking, which may be a different revision from the one `make docx` used. Opening the document preferences in Word first does not prevent the download, because Zotero checks the style before it shows them. Until the first Refresh, each citation shows as `<Do Zotero Refresh: …>`, the placeholder the Refresh replaces; `engine/README.md`, under "Live citations in Word", has the details.
 
 Both citation forms convert: `[@key]` becomes a field, and the in-text `@key` becomes the author's name followed by a field. A key that is not in your library fails the build rather than passing quietly, because a citation that looks finished and cannot be refreshed is worse than no build at all.
 
