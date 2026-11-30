@@ -787,10 +787,11 @@ check "make letter fails at the study's root" make -C "$t" letter
 
 start "a study with documents of its own"
 t="$WORK/whole-own"
-whole_study "$t" $'study\nprotocol letter\nTitle\nShort\nName\ne\no\nAff\n\n\nvancouver\ncollection\ny\n'
+whole_study "$t" $'study\nprotocol letter\nA {{draft}} title\nShort\nName\ne\no\nAff\n\n\nvancouver\ncollection\ny\n'
 [[ "$(find "$t" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')" \
        == 'analysis engine letter protocol results tests ' ]] \
     || fail "the study's folders are not the documents named and the study's own"
+[[ "$(head -1 "$t/README.md")" == '# A {{draft}} title' ]] || fail "a title holding braces is not the README's title"
 grep -qF "\`protocol/\` and \`letter/\`" "$t/README.md" || fail "the README does not list the documents named"
 
 echo

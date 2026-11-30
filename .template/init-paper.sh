@@ -595,11 +595,13 @@ if [[ "$layout" == study ]]; then
         else sep=", "; fi
         docs_md+="$sep\`${docs[$i]}/\`"
     done
+    # Checked in the template's files rather than in the filled text, so a
+    # title holding braces is not mistaken for a placeholder.
+    unknown=$(grep -ohE '\{\{[A-Z_]+\}\}' "$study_src/README.md" "$study_src/CLAUDE.md" |
+                  grep -vxE '\{\{(TITLE|DOCUMENTS|WRITING|STOPS|REVISION|REQUIREMENTS)\}\}' || true)
+    [[ -z "$unknown" ]] || die ".template/study/ holds placeholders init does not fill: $(tr '\n' ' ' <<< "$unknown")"
     new_readme=$(fill_study_file "$study_src/README.md")
     new_claude_md=$(fill_study_file "$study_src/CLAUDE.md")
-    if grep -q '{{' <<< "$new_readme$new_claude_md"; then
-        die "a placeholder in .template/study/ was left unfilled."
-    fi
     # Every document's Makefile names the engine one level up.
     doc_makefile=$(print_makefile ../engine)
 elif [[ $study -eq 0 ]]; then
