@@ -10,23 +10,27 @@
 # Answers are read from stdin in the order prompted, so the script can be
 # driven by a heredoc as well as by hand.
 #
-# Four phases, in this order, because the failure that matters is not any one
+# Five phases, in this order, because the failure that matters is not any one
 # command failing — it is one failing after the filesystem has been rewritten
 # and this script deleted:
 #
 #   0. every check that can fail, before the first mutation
 #   1. the prompts, and validation of the answers
-#   2. the filesystem
-#   3. git
+#   2. every file init writes, composed in memory
+#   3. the filesystem, which only writes what phase 2 composed and deletes
+#   4. git
 #
-# Within phase 3 the commit is still recoverable; the first ref deletion is
-# not. The ERR trap prints the one command that undoes everything up to there.
+# Phase 3 calls nothing that can fail for a reason of its own (no mktemp, no
+# yq), so only the filesystem itself can stop it; its ERR trap prints the
+# checkout that restores the tree if it does. Within phase 4
+# the commit is still recoverable; the first ref deletion is not. The ERR trap
+# prints the one command that undoes everything up to there.
 
 set -euo pipefail
 
 ROOT="${1:?paper root required}"
 
-# Set once phase 3 has made a commit that a checkout would undo.
+# Set once phase 4 has made a commit that a checkout would undo.
 recover_hint=""
 die() {
     echo "[init] ERROR: $*" >&2
@@ -183,13 +187,16 @@ collection=$(ask "Zotero collection path")
 [[ -f "$ROOT/engine/styles/$csl.csl" ]] || die "no citation style '$csl'.
        Available: $(keys_of "$ROOT"/engine/styles/*.csl)"
 
-##########################  Phase 2 — filesystem  #############################
+#######################  Phase 2 — files, in memory  ##########################
 
 # Every answer is written as a double-quoted YAML scalar, so an affiliation
 # containing a colon, or a title containing a quote, stays valid YAML.
 yq_quote() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
 
-cat > "$ROOT/paper.yml" <<YAML
+# Each file is printed by a function and captured, because bash 3.2, which
+# macOS ships, misparses a here-document written inside $( ).
+print_paper_yml() {
+    cat <<YAML
 # The only file this paper needs you to edit.
 #
 # Read twice: Pandoc consumes the whole file as --metadata-file, and the
@@ -231,6 +238,8 @@ build:
     main_text: ~
     references: ~
 YAML
+}
+new_paper_yml=$(print_paper_yml)
 
 # The clone line names a real repository when one is known. When init has just
 # dropped the template's remote, this paper has no URL yet, and inventing one
@@ -248,7 +257,7 @@ fi
 
 # The title is printed, not interpolated: an unquoted heredoc would execute a
 # backtick and substitute a $ in someone's title.
-{
+print_readme() {
     printf '# %s\n' "$title"
     cat <<'MARKDOWN'
 
@@ -310,20 +319,25 @@ git add engine && git commit -m "Engine $(git -C engine describe --tags)"
 
 ## Requirements
 
-pandoc, pandoc-crossref, yq, typst, and python3 with PyYAML. `make lint` uses uvx.
+pandoc, pandoc-crossref, [yq](https://github.com/mikefarah/yq) (mikefarah's, v4; Debian and Ubuntu ship a different program under that name), typst for `make pdf`, pdftotext from poppler, unzip, curl and python3. Nothing needs installing with pip. `make lint` uses uvx, which fetches its linters from PyPI. `make docx-live` and `make bib` need Zotero with Better BibTeX.
 MARKDOWN
-} > "$ROOT/README.md"
+}
+new_readme=$(print_readme)
 
 # Drop the init block. It carries its own .PHONY, so this one edit removes the
 # target, its lint companion and both declarations, with nothing left to patch.
-tmp=$(mktemp)
-sed '/^# >>> template-init$/,/^# <<< template-init$/d' "$ROOT/Makefile" > "$tmp"
 # Command substitution strips the trailing blank line the deleted block leaves.
-printf '%s\n' "$(cat "$tmp")" > "$tmp.out"
-# mktemp creates 0600, and mv within a volume is a rename that keeps the mode.
-chmod 644 "$tmp.out"
-mv "$tmp.out" "$ROOT/Makefile"
-rm -f "$tmp"
+new_makefile=$(sed '/^# >>> template-init$/,/^# <<< template-init$/d' "$ROOT/Makefile")
+
+##########################  Phase 3 — filesystem  #############################
+
+trap 'echo "[init] FAILED while rewriting the files. Restore them with:" >&2
+      echo "[init]        git -C \"$ROOT\" checkout HEAD -- ." >&2' ERR
+
+# Written in place rather than moved over, so each file keeps its mode.
+printf '%s\n' "$new_paper_yml" > "$ROOT/paper.yml"
+printf '%s\n' "$new_readme" > "$ROOT/README.md"
+printf '%s\n' "$new_makefile" > "$ROOT/Makefile"
 
 # .github goes too: the workflow tests the template — that `make init` exists
 # and that no example content survives — and a paper has neither. Left behind,
@@ -335,21 +349,23 @@ rm -rf "$ROOT/CLAUDE.md" "$ROOT/.claude" "$ROOT/CHANGELOG.md" "$ROOT/.github"
 # would leave the submodule permanently modified in every clone. Bash keeps
 # reading this script through its open descriptor after the unlink.
 rm -rf "$ROOT/.template"
+trap - ERR
 
 echo
 echo "  wrote    paper.yml"
 echo "  wrote    README.md"
-echo "  removed  CLAUDE.md .claude/ CHANGELOG.md"
-echo "  removed  the init target and the template's scaffolding"
+echo "  removed  CLAUDE.md .claude/ CHANGELOG.md .github/ .template/"
+echo "  removed  the init target from the Makefile"
 echo "  kept     engine/ at $(git -C "$ROOT/engine" describe --tags 2>/dev/null || echo 'its pinned commit')"
 
-##############################  Phase 3 — git  ################################
+##############################  Phase 4 — git  ################################
 
 # A clone carries the template's commit history, and with it the record of how
 # the template was written. That belongs to the template, not to the paper.
 #
-# Phase 0 has already refused if any ref but the current branch exists, so what
-# this offers to delete is that branch and its commits, and nothing else.
+# Phase 0 has already refused if any ref of the author's exists besides the
+# current branch, so what this offers to delete is that branch, the template's
+# tags and their commits, and nothing else.
 if [[ $in_git -eq 1 ]]; then
     commits=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 0)
     echo

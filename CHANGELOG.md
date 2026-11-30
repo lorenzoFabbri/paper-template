@@ -8,6 +8,8 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
 - `make init` runs on a fresh clone again. A clone carries the template's release tags, and init refused every one of them as the author's own refs, so no clone could be initialised. A tag whose commit a remote-tracking branch contains is now taken to be the template's; a branch, a stash or a tag on a commit no remote holds is still refused.
 - `make lint` passes on an initialised paper. It passed `.github/workflows/` to yamllint, which exits with an error on a missing path, and init deletes `.github/`. The workflow is now linted by the template's own part of the Makefile, which init removes along with it.
+- Init composes every file it writes before it writes any of them, and calls no `mktemp`. It used to rewrite `paper.yml` and the README, then fail on a `mktemp` that could not create its file, leaving a half-initialised tree. A failure while the files are being written now prints the checkout that restores them.
+- The README init writes lists the real requirements: mikefarah's yq v4, pdftotext, unzip and curl, and no PyYAML, which nothing needs. Init's summary names every directory it removes.
 - `make test-init` runs init on throwaway clones of the working tree and checks what it leaves behind, replacing the manual procedure in `CLAUDE.md`.
 
 ## 1.0.0

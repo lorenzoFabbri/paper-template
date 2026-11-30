@@ -67,15 +67,39 @@ fresh_clone() {
 
 answers=$'Title\nShort\nName\nname@example.org\n0000-0002-1825-0097\nAffiliation\naje\nvancouver\ncollection\n'
 
+# Shims put first on PATH while init runs: a mktemp that always fails, since
+# init must not need one, and a git that rejects `--exclude` as a git older
+# than 2.42 does.
+mkdir -p "$WORK/shims/nomktemp" "$WORK/shims/oldgit"
+printf '#!/bin/sh\necho "mktemp: refused by test-init" >&2\nexit 1\n' > "$WORK/shims/nomktemp/mktemp"
+real_git=$(command -v git)
+cat > "$WORK/shims/oldgit/git" <<SH
+#!/bin/sh
+for a in "\$@"; do case "\$a" in --exclude*) echo "unknown option \$a" >&2; exit 129 ;; esac; done
+exec "$real_git" "\$@"
+SH
+chmod +x "$WORK/shims/nomktemp/mktemp" "$WORK/shims/oldgit/git"
+
+# run_init <clone> <log> <stdin> [shim dir]
+run_init() {
+    local d="$1" log="$2" input="$3" shim="${4:-$WORK/shims/nomktemp}"
+    (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
+}
+
 ############  A fresh clone, history replaced  ##############################
 
 start "fresh clone, history replaced"
 t="$WORK/fresh"
 fresh_clone "$t"
 old=$(git -C "$t" rev-parse HEAD)
-if ! (cd "$t" && ./.template/init-paper.sh "$t" <<< "${answers}y" >"$WORK/fresh.log" 2>&1); then
+if ! run_init "$t" "$WORK/fresh.log" "${answers}y"; then
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/fresh.log" >&2
 fi
+grep -q 'removed .*\.github/ \.template/' "$WORK/fresh.log" || fail "the summary leaves out .github/ or .template/"
+grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
+for tool in pdftotext unzip curl; do
+    grep -q "$tool" "$t/README.md" || fail "the paper's README does not list $tool"
+done
 git -C "$t" cat-file -e "$old^{commit}" 2>/dev/null && fail "the template's commit survives"
 [[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
 [[ "$(git -C "$t" cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^commit$')" -eq 1 ]] \
@@ -105,12 +129,63 @@ t="$WORK/owntag"
 fresh_clone "$t"
 gitq -C "$t" commit -q --allow-empty -m 'my own work'
 git -C "$t" tag mine
-if (cd "$t" && ./.template/init-paper.sh "$t" <<< "${answers}y" >"$WORK/owntag.log" 2>&1); then
+if run_init "$t" "$WORK/owntag.log" "${answers}y"; then
     fail "init accepted a tag the author made"
 fi
 grep -q 'refs/tags/mine' "$WORK/owntag.log" || fail "the refusal does not name refs/tags/mine"
 grep -q 'refs/tags/v1' "$WORK/owntag.log" && fail "the refusal names the template's own tags"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "a refused init changed the working tree"
+
+############  Every other refusal leaves the tree as it was  ################
+
+# refused <name> <log text> <stdin> <setup command...>
+refused() {
+    local name="$1" expect="$2" input="$3"; shift 3
+    start "refuses: $name"
+    t="$WORK/refuse-$(printf '%s' "$name" | tr -c 'a-z0-9' '-')"
+    fresh_clone "$t"
+    (cd "$t" && "$@") >/dev/null 2>&1
+    local before
+    before=$(git -C "$t" status --porcelain; git -C "$t" stash list)
+    if run_init "$t" "$t.log" "$input"; then
+        fail "init did not refuse"
+    fi
+    grep -q "$expect" "$t.log" || { fail "the refusal does not say '$expect'"; sed 's/^/    /' "$t.log" >&2; }
+    [[ "$(git -C "$t" status --porcelain; git -C "$t" stash list)" == "$before" ]] \
+        || fail "a refused init changed the working tree"
+}
+refused "a branch of the author's" 'refs/heads/mine' "${answers}y" git branch mine
+refused "a stash" 'refs/stash' "${answers}y" \
+    bash -c 'echo x >> main.md && git -c commit.gpgsign=false stash -q'
+refused "a dirty working tree" 'uncommitted changes' "${answers}y" \
+    bash -c 'echo x >> main.md'
+refused "a journal with no profile" "no journal profile 'nosuch'" \
+    $'Title\nShort\nName\ne\no\nAff\nnosuch\nvancouver\ncollection\ny\n' true
+refused "a citation style with no file" "no citation style 'nosuch'" \
+    $'Title\nShort\nName\ne\no\nAff\naje\nnosuch\ncollection\ny\n' true
+refused "an existing __paper_init branch" '__paper_init already exists' "${answers}y" \
+    git branch __paper_init
+
+############  Survived: a detached HEAD, and a git older than 2.42  #########
+
+start "a detached HEAD is survived"
+t="$WORK/detached"
+fresh_clone "$t"
+git -C "$t" checkout -q --detach
+if ! run_init "$t" "$WORK/detached.log" "${answers}y"; then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/detached.log" >&2
+fi
+git -C "$t" symbolic-ref --quiet HEAD >/dev/null || fail "HEAD is still detached"
+[[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
+
+start "a git without for-each-ref --exclude"
+t="$WORK/oldgit"
+fresh_clone "$t"
+if ! run_init "$t" "$WORK/oldgit.log" "${answers}y" "$WORK/shims/oldgit:$WORK/shims/nomktemp"; then
+    fail "init exited non-zero"; sed 's/^/    /' "$WORK/oldgit.log" >&2
+fi
+[[ "$(git -C "$t" for-each-ref --format='%(refname)' refs)" == refs/heads/main ]] || fail "stray refs survive"
+[[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
 
 echo
 if [[ $failures -gt 0 ]]; then
