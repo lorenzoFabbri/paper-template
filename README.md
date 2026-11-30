@@ -59,7 +59,8 @@ Metadata and settings live in `paper.yml` and nowhere else: title, authors, affi
 
 | To write | Use |
 |---|---|
-| a citation | `[@key]`, `[@one; @two]`, or `@key` in text |
+| a citation | `[@key]` or `[@one; @two]` |
+| an author named in the sentence | `Name et al. [@key]` under a numeric style, the default Vancouver, AMA and Nature among them; `@key` in running text only under an author-date style such as APA, because under a numeric style the build stops on it |
 | a figure | `![Caption.](figures/flow.png){#fig:flow}`, referenced as `@fig:flow` |
 | a table | a `::: {#tbl:baseline}` div holding the caption, referenced as `@tbl:baseline` |
 | the reference list | an empty `::: {#refs}` div where the list goes; the skeleton has one under `# References {.unnumbered}`, before the supplement boundary |
@@ -120,7 +121,7 @@ Once reviews come back, the document usually stops being Markdown and becomes a 
 
 Before the first Refresh, install the engine's copy of the paper's citation style in Zotero, once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names, `engine/styles/vancouver.csl` for the default; every later document in that style then refreshes directly. The live DOCX names its style by the id that file declares, and a Zotero with no installed style of that id downloads one from zotero.org on the first Refresh, without asking, which may be a different revision from the one `make docx` used. Opening the document preferences in Word first does not prevent the download, because Zotero checks the style before it shows them. Until the first Refresh, each citation shows as `<Do Zotero Refresh: …>`, the placeholder the Refresh replaces; `engine/README.md`, under "Live citations in Word", has the details.
 
-Both citation forms convert: `[@key]` becomes a field, and the in-text `@key` becomes the author's name followed by a field. A key that is not in your library fails the build rather than passing quietly, because a citation that looks finished and cannot be refreshed is worse than no build at all.
+A bracketed `[@key]` becomes a field. Under an author-date style, an in-text `@key` becomes the author's name followed by a field; under a numeric style `make docx-live` stops on it, as `make docx` and `make pdf` do, and the name is written by hand before a bracketed citation. A key that is not in your library fails the build rather than passing quietly, because a citation that looks finished and cannot be refreshed is worse than no build at all.
 
 Use `make docx` for everything else: it is faster, needs nothing running, and produces the plain formatted citations a journal expects.
 

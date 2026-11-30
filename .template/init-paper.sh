@@ -293,6 +293,11 @@ build:
   # A file in engine/styles/submission-rules/, which \`make submit\` packages
   # for. Empty for a document no journal receives; \`make submit\` then refuses.
   journal: $(yq_quote "$journal")
+
+  # A file in engine/styles/. Under a numeric style, such as vancouver, ama or
+  # nature, an author named in the text is written \`Name et al. [@key]\`, and
+  # the build stops on \`@key\` in running text, which only an author-date
+  # style such as apa prints with the author's name.
   csl: $(yq_quote "$csl")
   typst-theme: "default"
   zotero-collection: $(yq_quote "$collection")

@@ -45,7 +45,10 @@ build:
   # no journal receives, such as a protocol; `make submit` then refuses.
   journal: aje
 
-  # Citation style → engine/styles/<csl>.csl.
+  # Citation style → engine/styles/<csl>.csl. Under a numeric style, such as
+  # vancouver, ama or nature, an author named in the text is written
+  # `Name et al. [@key]`, and the build stops on `@key` in running text, which
+  # only an author-date style such as apa prints with the author's name.
   csl: vancouver
 
   # Typst theme → engine/templates/typst/<typst-theme>.typ.

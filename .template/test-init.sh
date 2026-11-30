@@ -126,6 +126,11 @@ got=$(git -C "$t" ls-files | LC_ALL=C sort)
 grep -q PyYAML "$t/README.md" && fail "the paper's README asks for PyYAML"
 grep -q 'split into its own document' "$t/README.md" && fail "the paper's README says the PDF splits the supplement"
 grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
+# The default style is numeric, under which the build stops on an in-text @key.
+grep -qF 'Name et al. [@key]' "$t/README.md" \
+    || fail "the paper's README does not say how to name an author under a numeric style"
+grep -qF 'Name et al. [@key]' "$t/paper.yml" \
+    || fail "the paper.yml init writes does not say how to name an author under a numeric style"
 # Opening Zotero's document preferences does not stop a style download, since
 # Zotero checks the style before it shows them; installing the CSL file does.
 grep -q 'Add from File' "$t/README.md" || fail "the paper's README does not say to install the CSL file in Zotero"
@@ -180,6 +185,19 @@ if make -C "$c" pdf docx >"$WORK/refs.log" 2>&1; then
 else
     fail "a paper citing one work does not build"; sed 's/^/    /' "$WORK/refs.log" >&2
 fi
+
+# What the syntax table says of the default numeric style holds for the
+# pinned engine: a bare in-text @key stops the build, the written name builds.
+start "an author named in the text under the default numeric style"
+cp "$c/main.md" "$WORK/narrative.keep"
+awk '/^# Methods$/ { print "@k1 described the method.\n" } { print }' "$WORK/narrative.keep" > "$c/main.md"
+if make -C "$c" docx >"$WORK/narrative.log" 2>&1; then
+    fail "make docx builds an in-text @key under vancouver"
+fi
+grep -q '@k1' "$WORK/narrative.log" || fail "the stop does not name the in-text key"
+awk '/^# Methods$/ { print "Doe et al. [@k1] described the method.\n" } { print }' "$WORK/narrative.keep" > "$c/main.md"
+check "Name et al. [@key] does not build under vancouver" make -C "$c" docx
+cat "$WORK/narrative.keep" > "$c/main.md"
 
 # The engine's suite compares with renderings recorded under one pandoc, so
 # under another a paper can fail that comparison and nothing else. Anything
