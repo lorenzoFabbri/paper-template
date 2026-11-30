@@ -6,7 +6,7 @@ One repository per study: its documents, its code and its checked results. It is
 
 | Path | Holds |
 |---|---|
-| {{DOCUMENTS}} | one document each, with its own `paper.yml` and `main.md` |
+| a folder per document, such as `protocol/` or `manuscript/` | one document each, with its own `paper.yml` and `main.md`; every folder at the root that holds a `paper.yml` is one |
 | `engine/` | manuscript-engine, a git submodule pinned to a tagged release and shared by every document |
 | `analysis/` | the analysis code, which reads the data from outside the repository |
 | `results/` | aggregate results that passed disclosure control, and `results.json`, which the documents read |
@@ -31,6 +31,21 @@ make -C <folder> submit       # the journal bundle named in that folder's paper.
 ```
 
 Every folder at the root that holds a `paper.yml` is a document, and `make <folder>` builds its DOCX and PDF. Any target of one document runs as `make -C <folder> <target>`: `docx`, `pdf`, `submit`, `bib`, `docx-live`, `lint` and `clean`. `make submit` refuses for a document whose `paper.yml` names no journal, as a protocol's and an analysis plan's usually do. Outputs go to each folder's `build/`, which is not tracked.
+
+Start Claude Code from the root as well: a session started inside a document folder does not load the root's `.claude/settings.json`, which denies it the data.
+
+### Add a document
+
+Copy the template into a folder of its own, at the release this study was made from, and run init there; init sees the study around the folder, writes only the document's own files, and points its Makefile at the study's engine:
+
+```sh
+git clone --depth 1 --branch {{TEMPLATE_RELEASE}} https://github.com/lorenzoFabbri/paper-template.git letter
+rm -rf letter/.git
+make -C letter init
+git add letter && git commit -m "Start the letter"
+```
+
+`make docs` builds the new folder with the others. Authors, affiliations and every other setting are per document, in each folder's `paper.yml`, so a change to an author list is made in each document that lists them.
 
 {{STOPS}}
 

@@ -489,21 +489,19 @@ carry() {
     printf '%s\n' "$out"
 }
 
-if [[ $study -eq 1 ]]; then
-    # A study document keeps no README, so the closing message links the
-    # syntax table's one home, the template's README, at the release this copy
-    # was taken from. CHANGELOG.md is still here to say which; its first
-    # numbered heading is the newest release.
-    version=""
-    if [[ -f "$ROOT/CHANGELOG.md" ]]; then
-        version=$(awk '/^## [0-9]/ { print $2; exit }' "$ROOT/CHANGELOG.md")
-    fi
-    if [[ -n "$version" ]]; then
-        syntax_url="https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write"
-    else
-        syntax_url="https://github.com/lorenzoFabbri/paper-template/blob/main/README.md#write"
-    fi
-else
+# The release this copy of the template comes from, which a document added to
+# a study is copied at, and whose README a study document's closing message
+# links. CHANGELOG.md is still here to say which; its first numbered heading is
+# the newest release.
+version=""
+if [[ -f "$ROOT/CHANGELOG.md" ]]; then
+    version=$(awk '/^## [0-9]/ { print $2; exit }' "$ROOT/CHANGELOG.md")
+fi
+template_release=main
+[[ -n "$version" ]] && template_release="v$version"
+syntax_url="https://github.com/lorenzoFabbri/paper-template/blob/$template_release/README.md#write"
+
+if [[ $study -eq 0 ]]; then
     # The clone line names a real repository when one is known. When init has
     # just dropped the template's remote, this paper has no URL yet, and
     # inventing one would be worse than saying so. Each branch carries its own
@@ -602,8 +600,8 @@ MARKDOWN
 
 # A study's README and CLAUDE.md are files in .template/study/ with
 # placeholders: a line that is only {{WRITING}}, {{STOPS}}, {{REVISION}} or
-# {{REQUIREMENTS}} becomes that shared section, and {{TITLE}} and {{DOCUMENTS}}
-# are replaced where they stand. The replacement is quoted, so an & in a title
+# {{REQUIREMENTS}} becomes that shared section, and {{TITLE}} and
+# {{TEMPLATE_RELEASE}} are replaced where they stand. The replacement is quoted, so an & in a title
 # is printed as itself.
 fill_study_file() {
     local line
@@ -615,7 +613,7 @@ fill_study_file() {
             '{{REQUIREMENTS}}') print_requirements ;;
             *)
                 line=${line//'{{TITLE}}'/"$title"}
-                line=${line//'{{DOCUMENTS}}'/"$docs_md"}
+                line=${line//'{{TEMPLATE_RELEASE}}'/"$template_release"}
                 printf '%s\n' "$line" ;;
         esac
     done < "$1"
@@ -659,18 +657,10 @@ MARKDOWN
 }
 study_src="$ROOT/.template/study"
 if [[ "$layout" == study ]]; then
-    # The folders as the README and CLAUDE.md name them: `a/`, `b/` and `c/`.
-    docs_md=""
-    for i in "${!docs[@]}"; do
-        if [[ $i -eq 0 ]]; then sep=""
-        elif [[ $i -eq $((${#docs[@]} - 1)) ]]; then sep=" and "
-        else sep=", "; fi
-        docs_md+="$sep\`${docs[$i]}/\`"
-    done
     # Checked in the template's files rather than in the filled text, so a
     # title holding braces is not mistaken for a placeholder.
     unknown=$(grep -ohE '\{\{[A-Z_]+\}\}' "$study_src/README.md" "$study_src/CLAUDE.md" |
-                  grep -vxE '\{\{(TITLE|DOCUMENTS|WRITING|STOPS|REVISION|REQUIREMENTS)\}\}' || true)
+                  grep -vxE '\{\{(TITLE|TEMPLATE_RELEASE|WRITING|STOPS|REVISION|REQUIREMENTS)\}\}' || true)
     [[ -z "$unknown" ]] || die ".template/study/ holds placeholders init does not fill: $(tr '\n' ' ' <<< "$unknown")"
     new_readme=$(fill_study_file "$study_src/README.md")
     new_claude_md=$(fill_study_file "$study_src/CLAUDE.md")
@@ -902,17 +892,36 @@ if [[ $study -eq 1 ]]; then
     echo
     echo "  left the study's history, index and top-level files as they were"
     echo
-    echo "  For $rel/ to be complete, the study's root must carry, once for all"
-    echo "  its documents:"
-    echo "    .gitignore  a rule ignoring each document's build/ folder: 'build/'"
-    echo "                covers every folder, '/$rel/build/' this one alone"
-    echo "    README.md   a pointer to the authoring syntax, the table under \"Write\" in"
-    echo "                $syntax_url"
-    echo "    CLAUDE.md   instructions for Claude covering the documents: prose goes in"
-    echo "                each folder's main.md and settings only in its paper.yml; the"
-    echo "                syntax is that table, and the build understands nothing else;"
-    echo "                nothing under engine/ is ever edited; each target runs from"
-    echo "                the root as 'make -C <folder> <target>'"
+    # Only what the root lacks: a study init laid out, or one already set up
+    # by hand, carries all three.
+    missing=()
+    git -C "$_top" check-ignore -q --no-index "$rel/build/main.docx" || missing+=(gitignore)
+    grep -qE '^\| To write \| Use \|$|paper-template/blob/.*README\.md#write' "$_top/README.md" 2>/dev/null \
+        || missing+=(readme)
+    [[ -f "$_top/CLAUDE.md" ]] || missing+=(claude)
+    if [[ ${#missing[@]} -eq 0 ]]; then
+        echo "  The study's root already ignores $rel/build/ and carries the README"
+        echo "  and CLAUDE.md its documents rely on."
+    else
+        echo "  For $rel/ to be complete, the study's root must carry, once for all"
+        echo "  its documents:"
+    fi
+    for m in ${missing[@]+"${missing[@]}"}; do
+        case "$m" in
+            gitignore)
+                echo "    .gitignore  a rule ignoring each document's build/ folder: 'build/'"
+                echo "                covers every folder, '/$rel/build/' this one alone" ;;
+            readme)
+                echo "    README.md   a pointer to the authoring syntax, the table under \"Write\" in"
+                echo "                $syntax_url" ;;
+            claude)
+                echo "    CLAUDE.md   instructions for Claude covering the documents: prose goes in"
+                echo "                each folder's main.md and settings only in its paper.yml; the"
+                echo "                syntax is that table, and the build understands nothing else;"
+                echo "                nothing under engine/ is ever edited; each target runs from"
+                echo "                the root as 'make -C <folder> <target>'" ;;
+        esac
+    done
     echo
     # make -C and git add take the folder as one argument, quoted for the shell.
     qrel=$(printf '%q' "$rel")

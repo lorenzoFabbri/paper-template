@@ -4,6 +4,7 @@
 
 ## The study
 
+- Start Claude Code at the study's root. A session started inside a document folder does not load `.claude/settings.json`, so its deny rules are off: if your working directory is not the study's root, stop and ask to be restarted there.
 - Never read delivered data or the analysis's unchecked output: any `data/` or `output/` folder, or a file copied from either, nor a credential such as `.Renviron`, `.env` or a key. `.claude/settings.json` denies them to Claude Code's file tools and to the shell commands it recognises, such as `cat`; this rule covers every other way of reading them, a script included.
 - Every number reported in a document is a result span, `[key]{.result digits=N}`, read from `results/results.json`. Never type one.
 - An analysis plan is fixed and dated before the data are prepared.
@@ -11,7 +12,7 @@
 
 ## The documents
 
-Every folder at the root that holds a `paper.yml` is one document, written in Markdown and built by manuscript-engine: {{DOCUMENTS}}.
+Every folder at the root that holds a `paper.yml` is one document, written in Markdown and built by manuscript-engine.
 
 - Prose is in the folder's `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
 - The authoring syntax (citations, figures, tables, section references, the reference list, the supplement boundary, checklist anchors, Word styles, notes to co-authors, result spans) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.

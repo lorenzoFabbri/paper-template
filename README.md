@@ -197,17 +197,17 @@ git add .gitmodules engine && git commit -m "Add manuscript-engine"
 Then, for each document, copy the template into its folder without the template's git history, and run init there:
 
 ```sh
-git clone --depth 1 https://github.com/lorenzoFabbri/paper-template.git manuscript
-rm -rf manuscript/.git
-make -C manuscript init
-git add manuscript && git commit -m "Start the manuscript"
+git clone --depth 1 --branch v1.2.0 https://github.com/lorenzoFabbri/paper-template.git letter
+rm -rf letter/.git
+make -C letter init
+git add letter && git commit -m "Start the letter"
 ```
 
-Init sees that `manuscript/` is a subdirectory of an existing repository and acts on that folder alone. It asks the same nine questions, writes `paper.yml`, and points the Makefile's `ENGINE` line at `../engine`. The folder then holds only what belongs to this one document: `paper.yml`, `main.md`, the `Makefile`, `references.bib`, and the `figures/`, `tables/` and `checklists/` folders. Init deletes the template's `README.md`, `CLAUDE.md`, `LICENSE`, `.gitignore` and `.gitmodules` from the folder, and its empty `engine/`, because the study keeps one of each for all its documents and a copy in every folder would drift from the others. It never touches the study's history, index or top-level files, never adds a submodule, and leaves the commit to you. It refuses, before writing anything, when the study has no initialised `engine/` at its root, and when `manuscript/` still holds the template's `.git`.
+Clone the release the study's other documents came from, so the new document expects the engine the study pins; a study init made names it in its own README, under "Add a document". Init sees that `letter/` is a subdirectory of an existing repository and acts on that folder alone. It asks the same nine questions, writes `paper.yml`, and points the Makefile's `ENGINE` line at `../engine`. The folder then holds only what belongs to this one document: `paper.yml`, `main.md`, the `Makefile`, `references.bib`, and the `figures/`, `tables/` and `checklists/` folders. Init deletes the template's `README.md`, `CLAUDE.md`, `LICENSE`, `.gitignore` and `.gitmodules` from the folder, and its empty `engine/`, because the study keeps one of each for all its documents and a copy in every folder would drift from the others. It never touches the study's history, index or top-level files, never adds a submodule, and leaves the commit to you. It refuses, before writing anything, when the study has no initialised `engine/` at its root, and when `letter/` still holds the template's `.git`.
 
 A protocol or an analysis plan goes to a data holder and an ethics committee rather than to a journal, so answer the journal question with `none`. Init then writes `journal: ""` in its `paper.yml`. Every target builds as usual except `make submit`, which refuses with a message saying the document names no journal; set `build.journal` later if the document is ever submitted.
 
-Because init writes nothing at the study's root, the root has to provide three files that every document relies on. A study made by `make init` has all three already. Init lists them when it finishes; in a study made by hand, write each once, and they cover every document you add later:
+Because init writes nothing at the study's root, the root has to provide three files that every document relies on. A study made by `make init` has all three already. When init finishes it lists whichever the root lacks; in a study made by hand, write each once, and they cover every document you add later:
 
 - `.gitignore`, with a rule that keeps each document's `build/` folder out of git. The line `build/` ignores a folder of that name anywhere in the study; `/manuscript/build/`, one line per document, ignores only those. Add it before the first build, or `git add manuscript` takes the built files along.
 - `README.md`, with a pointer to the authoring syntax, which is the table under "Write" in this README. Link it at the template release your documents came from, as `https://github.com/lorenzoFabbri/paper-template/blob/v1.2.0/README.md#write`, so the link keeps describing the syntax your engine understands.

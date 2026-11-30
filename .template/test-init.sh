@@ -653,8 +653,8 @@ make_study() {
     local s="$1"
     git init -q -b main "$s"
     printf '# A study\n' > "$s/README.md"
-    # The rule init's closing message asks the study's root to carry.
-    printf 'build/\n' > "$s/.gitignore"
+    # No rule for build/ yet: the first document's init has to ask for it.
+    printf '.DS_Store\n' > "$s/.gitignore"
     mkdir -p "$s/analysis" && printf 'x <- 1\n' > "$s/analysis/model.R"
     git -C "$s" add -A && git -C "$s" commit -qm 'Start the study'
     if [[ "${2:-}" != no-engine ]]; then
@@ -695,21 +695,37 @@ doc_files_are() {
     diff <(echo "$doc_want") <(echo "$got") | sed 's/^/    /' >&2
 }
 
-# The closing message names what the study's root must carry, and links the
-# syntax table at the release named by the CHANGELOG init was copied with.
-closing_names_root_files() {
-    local log="$1" version
-    version=$(awk '/^## [0-9]/ { print $2; exit }' "$SRC/CHANGELOG.md")
-    grep -q "\.gitignore  a rule ignoring each document's build/ folder" "$log" \
-        || fail "the closing message does not ask for an ignore rule for build/"
-    grep -qF "https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write" "$log" \
-        || fail "the closing message does not link the syntax table at v$version"
-    # The README's example of that link, for the study's own README, names
-    # the same release.
+# The release named by the CHANGELOG init was copied with, which the closing
+# message links and a study's README copies a new document at.
+version=$(awk '/^## [0-9]/ { print $2; exit }' "$SRC/CHANGELOG.md")
+
+# closing_asks <log> <gitignore|readme|claude>...: the closing message asks the
+# study's root for exactly these, and links the syntax table at v$version when
+# it asks for a README. The README's own example link and its clone line for a
+# new document name the same release.
+closing_asks() {
+    local log="$1" item; shift
+    for item in gitignore readme claude; do
+        local line
+        case "$item" in
+            gitignore) line="\.gitignore  a rule ignoring each document's build/ folder" ;;
+            readme) line="README.md   a pointer to the authoring syntax" ;;
+            claude) line="CLAUDE.md   instructions for Claude covering the documents" ;;
+        esac
+        if [[ " $* " == *" $item "* ]]; then
+            grep -q "$line" "$log" || fail "the closing message does not ask for the root's $item"
+        else
+            grep -q "$line" "$log" && fail "the closing message asks for the root's $item, which it has"
+        fi
+    done
+    if [[ " $* " == *" readme "* ]]; then
+        grep -qF "https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write" "$log" \
+            || fail "the closing message does not link the syntax table at v$version"
+    fi
     grep -qF "https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write" "$SRC/README.md" \
         || fail "the README's example link to the syntax table does not name v$version"
-    grep -q 'CLAUDE.md   instructions for Claude covering the documents' "$log" \
-        || fail "the closing message does not ask for Claude instructions"
+    grep -qF "git clone --depth 1 --branch v$version " "$SRC/README.md" \
+        || fail "the README's clone line for a new document does not name v$version"
 }
 
 study_answers="${doc_answers}y"
@@ -729,10 +745,12 @@ doc_files_are "$s/manuscript"
     || fail "the study does not have exactly one submodule"
 [[ "$(cat "$s/manuscript/Makefile")" == "$(engine_makefile ../engine)" ]] \
     || fail "the Makefile is not the engine's, with ENGINE := ../engine"
-closing_names_root_files "$WORK/study.log"
+closing_asks "$WORK/study.log" gitignore readme claude
 grep -q "'/manuscript/build/' this one alone" "$WORK/study.log" || fail "the closing message does not name manuscript/build/"
 grep -qx '  results-file: \.\./results/results\.json' "$s/manuscript/paper.yml" \
     || fail "a study document does not read the study's results file"
+# What the closing message asked for, so the documents' builds stay out of git.
+printf 'build/\n' >> "$s/.gitignore" && git -C "$s" commit -qam 'Ignore the documents builds' 
 grep -q 'git add manuscript' "$WORK/study.log" || fail "init does not tell the author to commit the folder"
 for target in docx pdf submit lint; do
     check "make -C manuscript $target fails from the study's root" make -C "$s/manuscript" "$target"
@@ -748,7 +766,7 @@ if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$s/protocol" init <<< "$protoco
 fi
 doc_files_are "$s/protocol"
 grep -qx 'ENGINE := \.\./engine' "$s/protocol/Makefile" || fail "the Makefile's ENGINE is not ../engine"
-closing_names_root_files "$WORK/study2.log"
+closing_asks "$WORK/study2.log" readme claude
 check "make -C protocol docx fails" make -C "$s/protocol" docx
 [[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
     || fail "the study does not have exactly one submodule"
@@ -926,9 +944,9 @@ for d in protocol analysis-plan; do
 done
 [[ "$(yq -r '.build.journal' "$t/manuscript/paper.yml")" == aje ]] || fail "manuscript/ does not name the journal answered"
 [[ "$(head -1 "$t/README.md")" == '# Risk & outcome' ]] || fail "the README's title is not the study's"
-listed="\`protocol/\`, \`analysis-plan/\` and \`manuscript/\`"
-grep -qF "$listed" "$t/README.md" || fail "the README does not list the documents"
-grep -qF "$listed" "$t/CLAUDE.md" || fail "CLAUDE.md does not list the documents"
+grep -qF "Start Claude Code at the study's root." "$t/CLAUDE.md" || fail "CLAUDE.md does not say to start at the study's root"
+grep -qF "git clone --depth 1 --branch v$version " "$t/README.md" \
+    || fail "the study's README does not copy a new document at v$version"
 for d in protocol analysis-plan manuscript; do
     grep -qx '  results-file: \.\./results/results\.json' "$t/$d/paper.yml" || fail "$d/ does not read the study's results file"
 done
@@ -970,6 +988,8 @@ if ! (PATH="$WORK/shims/nomktemp:$PATH" make -C "$t/letter" init <<< $'Letter\nS
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/letter.log" >&2
 fi
 doc_files_are "$t/letter"
+closing_asks "$WORK/letter.log"
+grep -q "already ignores letter/build/" "$WORK/letter.log" || fail "the closing message does not say the root has what it needs"
 make -C "$t" help 2>&1 | grep 'analysis-plan letter manuscript protocol' >/dev/null \
     || fail "make help at the study's root does not list the new document"
 check "make letter fails at the study's root" make -C "$t" letter
@@ -981,7 +1001,6 @@ whole_study "$t" $'study\nprotocol letter\nA {{draft}} title\nShort\nName\ne\no\
        == 'analysis engine letter protocol results tests ' ]] \
     || fail "the study's folders are not the documents named and the study's own"
 [[ "$(head -1 "$t/README.md")" == '# A {{draft}} title' ]] || fail "a title holding braces is not the README's title"
-grep -qF "\`protocol/\` and \`letter/\`" "$t/README.md" || fail "the README does not list the documents named"
 
 echo
 if [[ $failures -gt 0 ]]; then
