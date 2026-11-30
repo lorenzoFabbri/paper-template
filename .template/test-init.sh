@@ -166,14 +166,10 @@ c="$WORK/coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
 check "a co-author's clone does not build" make -C "$c" docx
 
-# The skeleton's References section, not the engine's fallback, decides where
-# the list goes: without one the PDF prints it after the supplement.
-start "the reference list comes before the supplement"
-printf '@article{k1, author = {Doe, Jane}, title = {A work}, journal = {J Test}, year = {2020}}\n' > "$c/references.bib"
-awk '/^# Methods$/ { print "The introduction cites [@k1].\n" } { print }' "$c/main.md" > "$WORK/refs.md"
-printf '\n## Supplementary methods\n\nSupplementary text.\n' >> "$WORK/refs.md"
-cat "$WORK/refs.md" > "$c/main.md"
-if make -C "$c" pdf docx >"$WORK/refs.log" 2>&1; then
+# Whether main.pdf prints a References heading, then the list, before the
+# supplement, and main.docx has the heading.
+refs_before_supp() {
+    local heading entry supp
     pdftotext "$c/build/main.pdf" "$WORK/refs.txt"
     heading=$(grep -n -m1 -x 'References' "$WORK/refs.txt" | cut -d: -f1)
     entry=$(grep -n -m1 'Doe J\. A work' "$WORK/refs.txt" | cut -d: -f1)
@@ -182,9 +178,48 @@ if make -C "$c" pdf docx >"$WORK/refs.log" 2>&1; then
         || fail "main.pdf does not print a References heading, then the list, before the supplement"
     unzip -p "$c/build/main.docx" word/document.xml | grep -q '>References<' \
         || fail "main.docx has no References heading"
+}
+
+# The skeleton's References section ends the main text with the list, and the
+# engine puts it there too when a paper deletes that section; with neither,
+# the PDF printed the list after the supplement.
+start "the reference list comes before the supplement"
+printf '@article{k1, author = {Doe, Jane}, title = {A work}, journal = {J Test}, year = {2020}}\n' > "$c/references.bib"
+awk '/^# Methods$/ { print "The introduction cites [@k1].\n" } { print }' "$c/main.md" > "$WORK/refs.md"
+printf '\n## Supplementary methods\n\nSupplementary text.\n' >> "$WORK/refs.md"
+cat "$WORK/refs.md" > "$c/main.md"
+if make -C "$c" pdf docx >"$WORK/refs.log" 2>&1; then
+    refs_before_supp
 else
     fail "a paper citing one work does not build"; sed 's/^/    /' "$WORK/refs.log" >&2
 fi
+
+start "the reference list comes before the supplement without the skeleton's section"
+grep -q 'build puts a References heading and the list before the supplement' "$WORK/fresh/README.md" \
+    || fail "the paper's README does not say where the list goes without a {#refs} div"
+awk '/^# References \{\.unnumbered\}$/ { skip = 1; next } skip && /^# / { skip = 0 } !skip' \
+    "$WORK/refs.md" > "$c/main.md"
+grep -q '{#refs}' "$c/main.md" && fail "the test did not remove the skeleton's {#refs} div"
+if make -C "$c" pdf docx >"$WORK/refs-fallback.log" 2>&1; then
+    refs_before_supp
+else
+    fail "a paper with no {#refs} div does not build"; sed 's/^/    /' "$WORK/refs-fallback.log" >&2
+fi
+cat "$WORK/refs.md" > "$c/main.md"
+
+# A section reference prints the heading's title, since no heading is numbered.
+start "a section reference prints the heading's title"
+grep -qF '@sec:methods' "$WORK/fresh/README.md" \
+    || fail "the paper's README does not say how to refer to a section"
+awk '/^# Methods$/ { print "# Methods {#sec:methods}"; next } /^# Results$/ { print; print "\nAs described in @sec:methods.\n"; next } { print }' \
+    "$WORK/refs.md" > "$c/main.md"
+if make -C "$c" docx >"$WORK/secref.log" 2>&1; then
+    pandoc -t plain --wrap=none "$c/build/main.docx" | grep -q 'As described in Methods\.' \
+        || fail "main.docx does not print the referenced heading's title"
+else
+    fail "a paper with a section reference does not build"; sed 's/^/    /' "$WORK/secref.log" >&2
+fi
+cat "$WORK/refs.md" > "$c/main.md"
 
 # What the syntax table says of the default numeric style holds for the
 # pinned engine: a bare in-text @key stops the build, the written name builds.

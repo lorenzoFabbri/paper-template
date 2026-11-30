@@ -63,7 +63,8 @@ Metadata and settings live in `paper.yml` and nowhere else: title, authors, affi
 | an author named in the sentence | `Name et al. [@key]` under a numeric style, the default Vancouver, AMA and Nature among them; `@key` in running text only under an author-date style such as APA, because under a numeric style the build stops on it |
 | a figure | `![Caption.](figures/flow.png){#fig:flow}`, referenced as `@fig:flow` |
 | a table | a `::: {#tbl:baseline}` div holding the caption, referenced as `@tbl:baseline` |
-| the reference list | an empty `::: {#refs}` div where the list goes; the skeleton has one under `# References {.unnumbered}`, before the supplement boundary |
+| a reference to a section | `{#sec:methods}` on its heading, referenced as `@sec:methods`, which prints the heading's title, "Methods", because no heading is numbered |
+| the reference list | an empty `::: {#refs}` div where the list goes; the skeleton has one under `# References {.unnumbered}`, before the supplement boundary. Without a div, the build puts a References heading and the list before the supplement boundary, and `reference-section-title` in `paper.yml` changes the heading's words |
 | the supplement boundary | `# Supplementary Material {#sec:supp}` |
 | a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div — any instrument |
 | a Word paragraph style | `::: {.style-abstract}` |

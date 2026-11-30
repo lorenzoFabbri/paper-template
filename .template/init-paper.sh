@@ -456,7 +456,7 @@ print_claude_md() {
 This repository is one paper, written in Markdown and built by manuscript-engine. `README.md` is its documentation.
 
 - Prose is in `main.md`. Everything after the `# Supplementary Material {#sec:supp}` heading is the supplement.
-- The authoring syntax (citations, figures, tables, the reference list, the supplement boundary, checklist anchors, Word styles, notes to co-authors, numbers read from the analysis's results file) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
+- The authoring syntax (citations, figures, tables, section references, the reference list, the supplement boundary, checklist anchors, Word styles, notes to co-authors, numbers read from the analysis's results file) is the table under "Writing" in `README.md`. The build understands what that table lists and nothing else.
 - `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection, results file and word limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
 - `engine/` is a git submodule pinned to a tagged release of manuscript-engine. Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.
 - `make docx` builds `build/main.docx` and `build/supplement.docx`, `make pdf` builds `build/main.pdf`, and `make submit` packages the bundle for the journal in `paper.yml`. `make check` runs the engine's test suite, `make lint` checks `paper.yml`, and `make clean` removes `build/`, which is not tracked.
