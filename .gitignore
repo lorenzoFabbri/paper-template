@@ -1,4 +1,4 @@
-# Build outputs. Everything here is reproducible from main.md and paper.yml.
+# Build outputs, reproducible from main.md, paper.yml and the files they name.
 build/
 
 .DS_Store
