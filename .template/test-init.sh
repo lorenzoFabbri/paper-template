@@ -35,6 +35,9 @@ case_name=""
 start() { case_name="$1"; echo "[test-init] $case_name"; }
 fail() { echo "[test-init] FAIL $case_name: $*" >&2; failures=$((failures + 1)); }
 check() { local what="$1"; shift; "$@" >/dev/null 2>&1 || fail "$what"; }
+# A grep that ends a pipe reads its whole input, with >/dev/null rather than
+# -q: grep -q exits at the first match, and under pipefail the writer's
+# broken pipe would then decide the check.
 
 # Every commit made here, init's own included, is throwaway, so none is signed
 # or run through hooks. Without this, init's commit takes the developer's global
@@ -169,7 +172,7 @@ git -C "$t" cat-file -e "$old^{commit}" 2>/dev/null && fail "the template's comm
 [[ "$(git -C "$t" rev-list --all --count)" -eq 1 ]] || fail "more than one commit reachable"
 [[ "$(git -C "$t" cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^commit$')" -eq 1 ]] \
     || fail "more than one commit object in the store"
-git -C "$t" for-each-ref --format='%(refname)' refs | grep -qvxF refs/heads/main \
+git -C "$t" for-each-ref --format='%(refname)' refs | grep -vxF refs/heads/main >/dev/null \
     && fail "refs besides main survive"
 [[ -z "$(git -C "$t" remote)" ]] || fail "the template's origin survives"
 check "engine is no longer a gitlink" bash -c "git -C '$t' ls-tree HEAD engine | grep -q '^160000 commit '"
@@ -201,7 +204,7 @@ refs_before_supp() {
     supp=$(grep -n -m1 -x 'Supplementary Material' "$WORK/refs.txt" | cut -d: -f1)
     [[ -n "$heading" && -n "$entry" && -n "$supp" && "$heading" -lt "$entry" && "$entry" -lt "$supp" ]] \
         || fail "main.pdf does not print a References heading, then the list, before the supplement"
-    unzip -p "$c/build/main.docx" word/document.xml | grep -q '>References<' \
+    unzip -p "$c/build/main.docx" word/document.xml | grep '>References<' >/dev/null \
         || fail "main.docx has no References heading"
 }
 
@@ -239,7 +242,7 @@ grep -qF '@sec:methods' "$WORK/fresh/README.md" \
 awk '/^# Methods$/ { print "# Methods {#sec:methods}"; next } /^# Results$/ { print; print "\nAs described in @sec:methods.\n"; next } { print }' \
     "$WORK/refs.md" > "$c/main.md"
 if make -C "$c" docx >"$WORK/secref.log" 2>&1; then
-    pandoc -t plain --wrap=none "$c/build/main.docx" | grep -q 'As described in Methods\.' \
+    pandoc -t plain --wrap=none "$c/build/main.docx" | grep 'As described in Methods\.' >/dev/null \
         || fail "main.docx does not print the referenced heading's title"
 else
     fail "a paper with a section reference does not build"; sed 's/^/    /' "$WORK/secref.log" >&2
@@ -266,7 +269,7 @@ suite_ran() {
     local out
     out=$(make -C "$1" check 2>&1) && return 0
     grep -q '^\[tests\] summary:' <<< "$out" || return 1
-    ! grep '^\[tests\] FAIL' <<< "$out" | grep -qv 'output differs from the recorded rendering'
+    ! grep '^\[tests\] FAIL' <<< "$out" | grep -v 'output differs from the recorded rendering' >/dev/null
 }
 
 ############  A document one level below the engine it shares  #############
@@ -533,7 +536,7 @@ compgen -G "$s/protocol/build/*.zip" >/dev/null && fail "make submit wrote a bun
 start "a co-author's clone of the study builds every document"
 git -C "$s" add manuscript protocol && git -C "$s" commit -qm 'Add the documents'
 [[ -z "$(git -C "$s" status --porcelain)" ]] || fail "building left the study's tree dirty"
-git -C "$s" ls-files | grep -q '/build/' && fail "a document's build/ was committed despite the study's ignore rule"
+git -C "$s" ls-files | grep '/build/' >/dev/null && fail "a document's build/ was committed despite the study's ignore rule"
 c="$WORK/study-coauthor"
 git clone -q --no-recurse-submodules "$s" "$c" && local_engine "$c"
 check "make -C manuscript docx fails in a co-author's clone" make -C "$c/manuscript" docx
@@ -553,7 +556,7 @@ printf 'RECORD\n' > "$m/checklists/record.md"
 if make -C "$m" submit >"$WORK/checklists.log" 2>&1; then
     grep -q 'checklists from paper.yml: strobe, record' "$WORK/checklists.log" \
         || fail "make submit does not say it used the checklists from paper.yml"
-    unzip -l "$m/build/submission-aje.zip" | grep -q 'record-checklist\.md' \
+    unzip -l "$m/build/submission-aje.zip" | grep 'record-checklist\.md' >/dev/null \
         || fail "the bundle does not hold the RECORD checklist paper.yml names"
 else
     fail "make submit fails with checklists named in paper.yml"; sed 's/^/    /' "$WORK/checklists.log" >&2
@@ -678,10 +681,7 @@ if ! (make -C "$t/letter" init <<< $'Letter\nShort\nName\ne\no\nAff\nnone\nvanco
     fail "init exited non-zero"; sed 's/^/    /' "$WORK/letter.log" >&2
 fi
 doc_files_are "$t/letter"
-# Captured first: grep -q stops reading at its match, and under pipefail the
-# writer's broken pipe would fail the check.
-study_help=$(make -C "$t" help 2>&1)
-grep -q 'analysis-plan letter manuscript protocol' <<< "$study_help" \
+make -C "$t" help 2>&1 | grep 'analysis-plan letter manuscript protocol' >/dev/null \
     || fail "make help at the study's root does not list the new document"
 check "make letter fails at the study's root" make -C "$t" letter
 
