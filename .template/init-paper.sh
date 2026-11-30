@@ -36,11 +36,14 @@ set -euo pipefail
 
 ROOT="${1:?paper root required}"
 
-# Set once phase 4 has made a commit that a checkout would undo.
+# Set once phase 4 has made a commit that a command would undo: the command.
 recover_hint=""
 die() {
     echo "[init] ERROR: $*" >&2
-    [[ -n "$recover_hint" ]] && echo "[init]        $recover_hint" >&2
+    if [[ -n "$recover_hint" ]]; then
+        echo "[init]        Nothing is lost — restore with:" >&2
+        echo "[init]        $recover_hint" >&2
+    fi
     exit 2
 }
 
@@ -715,7 +718,9 @@ if [[ $in_git -eq 1 ]]; then
         # --no-verify: this keeps the template clone's .git, so its hooks and any
         # global core.hooksPath came with it, and they belong to the template.
         git -C "$ROOT" commit -q --no-verify -m "Start $title"
-        recover_hint="Nothing is lost — restore with: $restore"
+        # The commit made __paper_init a branch, which a later run would
+        # refuse, so undoing it deletes the branch as well.
+        recover_hint="$restore && git -C $(printf '%q' "$ROOT") branch -D __paper_init"
 
         # A newly added, globally ignored paper file would be missing from the
         # paper's only commit and say nothing. Checked while that commit is

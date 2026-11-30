@@ -437,6 +437,27 @@ run_restore "$WORK/nosign-detached.log"
     || fail "the printed checkout does not return to the detached commit"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "the printed checkout does not restore every file"
 
+# A file a global ignore rule hides never reaches the commit. Init stops while
+# the commit can still be undone, and the command it prints must leave nothing
+# that would stop the next run, the __paper_init branch included.
+start "a file the commit lacks leaves the template recoverable"
+t="$WORK/excluded"
+fresh_clone "$t"
+printf 'paper.yml\n' > "$WORK/excluded.ignore"
+before=$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)
+if GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_3=core.excludesFile GIT_CONFIG_VALUE_3="$WORK/excluded.ignore" \
+       run_init "$t" "$WORK/excluded.log" $'study\nmanuscript\nT\nS\nN\ne\no\nA\n\nvancouver\nc\ny\n'; then
+    fail "init succeeded although manuscript/paper.yml did not reach the commit"
+fi
+grep -q 'manuscript/paper.yml did not reach the commit' "$WORK/excluded.log" \
+    || fail "the refusal does not name manuscript/paper.yml"
+run_restore "$WORK/excluded.log"
+[[ "$(git -C "$t" rev-parse HEAD; git -C "$t" for-each-ref; git -C "$t" remote -v)" == "$before" ]] \
+    || fail "the template's history, refs or origin changed"
+if ! run_init "$t" "$WORK/excluded-again.log" "${answers}y"; then
+    fail "init refuses to run again after the printed restore"; sed 's/^/    /' "$WORK/excluded-again.log" >&2
+fi
+
 ############  A clone without its engine  ##################################
 
 start "every target that needs the engine names it when it is missing"
