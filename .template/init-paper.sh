@@ -517,7 +517,7 @@ make docx       # main.docx + supplement.docx
 make pdf        # main.pdf via Typst
 make bib        # refresh references.bib from Zotero
 make submit     # journal-ready bundle
-make check      # confirm the engine still produces the same documents
+make check      # build the engine's test papers and compare them with its recorded renderings
 make lint       # yamllint over paper.yml
 make clean      # remove build/
 ```
@@ -532,9 +532,9 @@ MARKDOWN
 
 ## The engine
 
-`engine/` is a git submodule holding the build machinery, pinned to one tagged release. It is not part of this repository beyond the commit it points at, so this paper builds the same way in five years as it does today.
+`engine/` is a git submodule holding the build machinery, pinned to one tagged release. It is not part of this repository beyond the commit it points at, so the build machinery stays as it is until you move the pin. Pandoc, pandoc-crossref and typst are not pinned; `make check` tells you when an upgrade of them has changed what the engine produces.
 
-**Co-authors clone with submodules**, or `engine/` arrives empty and every target that needs it refuses to run. Someone who has already cloned without it can run `git submodule update --init`, and after any `git pull` that moves the pin, `git submodule update --init --recursive` — a plain pull leaves the old engine in place and the paper still builds, silently, against it.
+Co-authors clone with submodules, or `engine/` arrives empty and every target that needs it refuses to run. Someone who has already cloned without it can run `git submodule update --init`, and after any `git pull` that moves the pin, `git submodule update --init --recursive` — a plain pull leaves the old engine in place and the paper still builds, silently, against it.
 
 MARKDOWN
     printf '%s\n' "$clone_block"

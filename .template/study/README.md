@@ -40,7 +40,7 @@ Every folder at the root that holds a `paper.yml` is a document, and `make <fold
 
 ## The engine
 
-`engine/` is a git submodule holding the build machinery, pinned to one tagged release and shared by every document. It is not part of this repository beyond the commit it points at, so the documents build the same way in five years as they do today. Someone who cloned without `--recurse-submodules` runs `git submodule update --init`, and after any `git pull` that moves the pin, `git submodule update --init --recursive`: a plain pull leaves the old engine in place and the documents still build, silently, against it.
+`engine/` is a git submodule holding the build machinery, pinned to one tagged release and shared by every document. It is not part of this repository beyond the commit it points at, so the build machinery stays as it is until you move the pin. Pandoc, pandoc-crossref and typst are not pinned; `make check` tells you when an upgrade of them has changed what the engine produces. Someone who cloned without `--recurse-submodules` runs `git submodule update --init`, and after any `git pull` that moves the pin, `git submodule update --init --recursive`: a plain pull leaves the old engine in place and the documents still build, silently, against it.
 
 To move every document to a newer engine, a deliberate act that no build takes, run from the root:
 
