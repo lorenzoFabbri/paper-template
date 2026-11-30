@@ -131,7 +131,7 @@ jobs:
       - name: Every engine-dependent target refuses, clearly
         run: |
           set -euo pipefail
-          for t in docx pdf submit bib check lint init; do
+          for t in help docx pdf submit bib check lint clean init; do
             if out=$(make "$t" 2>&1); then
               echo "make $t succeeded with an empty engine/" >&2; exit 1
             fi
@@ -147,8 +147,3 @@ jobs:
           out=$(make lint 2>&1 || true)
           grep -q 'lint clean' <<<"$out" && { echo "lint reported clean having linted nothing" >&2; exit 1; }
           echo "lint did not falsely report clean"
-
-      - name: help and clean still work without the engine
-        run: |
-          make help
-          make clean

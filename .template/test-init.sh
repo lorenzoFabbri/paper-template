@@ -51,6 +51,10 @@ local_engine() {
     git -C "$1" -c protocol.file.allow=always submodule update --init -q
 }
 
+# The engine the working tree has checked out, which is the pin under test even
+# before a bump is committed.
+engine_under_test=$(git -C "$ENGINE_SRC" rev-parse HEAD)
+
 # Copy every tracked and untracked, non-ignored file of the working tree except
 # the engine into $1, deleting first whatever the working tree has deleted.
 overlay() {
@@ -72,7 +76,10 @@ fresh_clone() {
     git clone -q --no-recurse-submodules "$SRC" "$d"
     git -C "$d" branch -M main
     git -C "$d" remote set-url origin "$UPSTREAM"
-    [[ "${2:-}" == no-engine ]] || local_engine "$d"
+    if [[ "${2:-}" != no-engine ]]; then
+        local_engine "$d"
+        git -C "$d/engine" checkout -q "$engine_under_test"
+    fi
     overlay "$d"
     git -C "$d" add -A
     git -C "$d" diff --cached --quiet || git -C "$d" commit -qm 'working tree under test'
@@ -94,6 +101,16 @@ SH
 chmod +x "$WORK/shims/nomktemp/mktemp" "$WORK/shims/oldgit/git"
 
 # run_init <clone> <log> <stdin> [shim dir]
+# The Makefile a document keeps, as the engine's document.mk documents it, with
+# ENGINE set to $1.
+engine_makefile() {
+    # shellcheck disable=SC2016  # make's $(ENGINE), matched literally
+    sed -n '/^#     ENGINE := engine$/,/^#     include \$(ENGINE)\/document.mk$/p' "$ENGINE_SRC/document.mk" |
+        sed -e 's/^#     //' -e "s|^ENGINE := engine\$|ENGINE := $1|"
+}
+[[ "$(engine_makefile engine | wc -l)" -eq 5 ]] \
+    || { echo "[test-init] the engine's document.mk documents no five-line Makefile" >&2; exit 1; }
+
 run_init() {
     local d="$1" log="$2" input="$3" shim="${4:-$WORK/shims/nomktemp}"
     (cd "$d" && PATH="$shim:$PATH" ./.template/init-paper.sh "$d" <<< "$input" >"$log" 2>&1)
@@ -140,7 +157,7 @@ grep -qF 'Name et al. [@key]' "$t/paper.yml" \
 # Zotero checks the style before it shows them; installing the CSL file does.
 grep -q 'Add from File' "$t/README.md" || fail "the paper's README does not say to install the CSL file in Zotero"
 # shellcheck disable=SC2016  # the Makefile's own text, not a shell expansion
-grep -qF 'install $(ENGINE)/styles/$(CSL_NAME).csl in Zotero' "$t/Makefile" \
+grep -qF 'install $(ENGINE)/styles/$(CSL_NAME).csl in Zotero' "$t/engine/document.mk" \
     || fail "make docx-live does not say to install the CSL file in Zotero"
 for tool in pdftotext unzip curl; do
     grep -q "$tool" "$t/README.md" || fail "the paper's README does not list $tool"
@@ -156,8 +173,8 @@ check "engine is no longer a gitlink" bash -c "git -C '$t' ls-tree HEAD engine |
 check ".gitmodules lost branch = release" bash -c "git -C '$t' cat-file -p HEAD:.gitmodules | grep -q 'branch = release'"
 check "the engine pin moved" bash -c "git -C '$t' submodule status | grep -q '^ [0-9a-f]\{40\} engine'"
 [[ -z "$(git -C "$t" status --porcelain)" ]] || fail "working tree not clean after init"
-grep -q template-init "$t/Makefile" && fail "the init block survives in the Makefile"
-grep -n PHONY "$t/Makefile" | grep -qw init && fail "init is still declared phony"
+[[ "$(cat "$t/Makefile")" == "$(engine_makefile engine)" ]] \
+    || fail "the paper's Makefile is not the one the engine's document.mk documents"
 for gone in .claude CHANGELOG.md .github .template; do
     [[ -e "$t/$gone" ]] && fail "$gone survives init"
 done
@@ -374,7 +391,7 @@ fi
 start "every target that needs the engine names it when it is missing"
 t="$WORK/noengine"
 fresh_clone "$t" no-engine
-for target in docx pdf submit bib check lint init; do
+for target in help docx pdf submit bib check lint clean init; do
     if out=$(make -C "$t" "$target" 2>&1 </dev/null); then
         fail "make $target succeeded with an empty engine/"
     elif ! grep -q 'engine/ is empty' <<< "$out"; then
@@ -465,7 +482,8 @@ fi
 doc_files_are "$s/manuscript"
 [[ "$(git -C "$s" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l)" -eq 1 ]] \
     || fail "the study does not have exactly one submodule"
-grep -qx 'ENGINE := \.\./engine' "$s/manuscript/Makefile" || fail "the Makefile's ENGINE is not ../engine"
+[[ "$(cat "$s/manuscript/Makefile")" == "$(engine_makefile ../engine)" ]] \
+    || fail "the Makefile is not the engine's, with ENGINE := ../engine"
 closing_names_root_files "$WORK/study.log"
 grep -q "'/manuscript/build/' this one alone" "$WORK/study.log" || fail "the closing message does not name manuscript/build/"
 grep -q 'git add manuscript' "$WORK/study.log" || fail "init does not tell the author to commit the folder"

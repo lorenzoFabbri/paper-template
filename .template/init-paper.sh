@@ -2,9 +2,9 @@
 # init-paper.sh — turn a fresh clone of the template into a paper.
 #
 # Writes paper.yml from the answers given, replaces the template's README and
-# CLAUDE.md with ones about the paper, and removes the scaffolding that exists
-# only to develop the template: .claude/, CHANGELOG.md, .github/, the init
-# block in the Makefile, and this directory. engine/ stays: it is a submodule,
+# CLAUDE.md with ones about the paper, writes the Makefile a paper keeps, and
+# removes the scaffolding that exists only to develop the template: .claude/,
+# CHANGELOG.md, .github/ and this directory. engine/ stays: it is a submodule,
 # and a paper owns nothing inside it.
 #
 # In a document folder of a study repository it writes only the document's own
@@ -430,20 +430,21 @@ pandoc, pandoc-crossref, [yq](https://github.com/mikefarah/yq) (mikefarah's, v4;
 MARKDOWN
 }
 
-# Drop the init block. It carries its own .PHONY, so this one edit removes the
-# target, its lint companion and both declarations, with nothing left to patch.
-# Command substitution strips the trailing blank line the deleted block leaves.
-new_makefile=$(sed '/^# >>> template-init$/,/^# <<< template-init$/d' "$ROOT/Makefile")
-
-# A document in a study repository reaches the study's engine through ENGINE,
-# the one line of the Makefile that names it.
-if [[ $study -eq 1 ]]; then
-    [[ "$(grep -c '^ENGINE := engine$' <<< "$new_makefile")" -eq 1 ]] \
-        || die "the Makefile has no single 'ENGINE := engine' line to point at $engine_rel."
-    # sed, not ${//}: the match is anchored to the start of a line.
-    # shellcheck disable=SC2001
-    new_makefile=$(sed "s|^ENGINE := engine\$|ENGINE := $engine_rel|" <<< "$new_makefile")
-fi
+# A document's Makefile is the five lines the engine's document.mk documents:
+# the engine's folder, a guard for an engine that was never checked out, and
+# the include. The template's own targets are not carried over. ENGINE must
+# hold no space, since make splits `include` on whitespace; a relative path
+# from a folder of the study to its root is only ../ segments.
+print_makefile() {
+    printf 'ENGINE := %s\n' "$engine_rel"
+    cat <<'MAKE'
+ifeq ($(wildcard $(ENGINE)/document.mk),)
+$(error $(ENGINE)/ is empty: the engine is a git submodule. Run: git submodule update --init)
+endif
+include $(ENGINE)/document.mk
+MAKE
+}
+new_makefile=$(print_makefile)
 
 # The template's CLAUDE.md is about developing the template. The paper gets a
 # short one about writing it, and no .claude/settings.json, which a session
@@ -512,7 +513,7 @@ if [[ $study -eq 0 ]]; then
     echo "  wrote    CLAUDE.md, about writing this paper"
 fi
 echo "  removed  .claude/ CHANGELOG.md .github/ .template/"
-echo "  removed  the init target from the Makefile"
+echo "  wrote    Makefile, which includes the engine's document.mk"
 if [[ $study -eq 1 ]]; then
     echo "  removed  README.md CLAUDE.md LICENSE .gitignore, which the study keeps once at its root"
     echo "  removed  this folder's .gitmodules and empty engine/"

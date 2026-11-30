@@ -12,7 +12,7 @@ cd my-paper
 make init
 ```
 
-`--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target that needs the engine says so rather than failing obscurely — `make help` and `make clean` do not need it and still work — and `git submodule update --init` fixes it.
+`--recurse-submodules` matters: the build machinery is a submodule, and without it `engine/` arrives empty. Every target then stops with a message saying so, and `git submodule update --init` fixes it.
 
 `make init` asks nine questions — title, short title, first author with email and ORCID, affiliation, target journal (or `none`), citation style, Zotero collection — then writes `paper.yml`, replaces this README with one about your paper, writes a short `CLAUDE.md` telling Claude Code how the paper is built, and removes the scaffolding that exists only to develop the template. It then offers to replace the template's commit history with a single commit for your paper. From then on the repo is your paper.
 
@@ -22,7 +22,7 @@ A study repository holds several documents, one folder each (`protocol/`, `analy
 
 ```sh
 git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
-git -C engine checkout v3.5.0
+git -C engine checkout v3.6.0
 git add .gitmodules engine && git commit -m "Add manuscript-engine"
 ```
 
@@ -161,7 +161,7 @@ build:
 
 ## The engine
 
-`engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine), carried as a git submodule and pinned to one tagged release. Pinning is the point: a change to the engine cannot reach a paper that did not ask for it. It fixes the engine, not the pandoc around it — `make check` is what tells you whether your toolchain has moved under you. The Makefile names the engine's directory, relative to the paper, on its one `ENGINE :=` line, so every target works from anywhere as `make -C <paper> <target>`.
+`engine/` is [manuscript-engine](https://github.com/lorenzoFabbri/manuscript-engine), carried as a git submodule and pinned to one tagged release. Pinning is the point: a change to the engine cannot reach a paper that did not ask for it. It fixes the engine, not the pandoc around it — `make check` is what tells you whether your toolchain has moved under you. The targets themselves live in the engine's `document.mk`, so moving the pin moves them too. A paper's Makefile is five lines: an `ENGINE :=` line naming the engine's directory relative to the paper, a check that the submodule is not empty, and the include. Every target works from anywhere as `make -C <paper> <target>`.
 
 To ask for it:
 
