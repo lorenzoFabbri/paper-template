@@ -412,6 +412,10 @@ closing_names_root_files() {
         || fail "the closing message does not ask for an ignore rule for build/"
     grep -qF "https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write" "$log" \
         || fail "the closing message does not link the syntax table at v$version"
+    # The README's example of that link, for the study's own README, names
+    # the same release.
+    grep -qF "https://github.com/lorenzoFabbri/paper-template/blob/v$version/README.md#write" "$SRC/README.md" \
+        || fail "the README's example link to the syntax table does not name v$version"
     grep -q 'CLAUDE.md   instructions for Claude covering the documents' "$log" \
         || fail "the closing message does not ask for Claude instructions"
 }
