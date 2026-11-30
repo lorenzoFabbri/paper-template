@@ -136,11 +136,11 @@ Every build stops rather than print a number it cannot trace: when a result span
 
 `make docx` renders citations with citeproc from the committed `references.bib`. It needs no Zotero and no network, so a co-author who clones the repo can build it.
 
-`make bib` refreshes `references.bib` from the Zotero collection named in `paper.yml`. Give the full path from the library root, as the collection is nested in Zotero:
+`make bib` refreshes `references.bib` from the Zotero collection named in `paper.yml`. Give the collection's path from the library root, with a slash between a collection and the one nested inside it:
 
 ```yaml
 build:
-  zotero-collection: "Projects/Bladder/Incidence"
+  zotero-collection: "Projects/My study"
 ```
 
 ## Revision, and the Word problem
