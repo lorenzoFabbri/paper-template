@@ -65,6 +65,11 @@ A document can now live in a folder of a study repository beside the others, sha
 - Init has a mode for a document folder inside an existing repository, such as `manuscript/` in a study repository whose root holds the one engine every document shares. It acts on the folder alone: it sets `ENGINE := ../engine`, removes the folder's `.gitmodules` and empty `engine/`, and never rewrites the history, stages anything, adds a submodule or touches the study's top-level files. It refuses when the study's root has no initialised engine, or when the folder is a clone of the template with its own `.git`. `make init` no longer requires an engine beside the Makefile, since a document in a study has none; init checks the engine itself.
 - `make test-init` runs init on throwaway clones of the working tree and checks what it leaves behind, replacing the manual procedure in `CLAUDE.md`.
 
+## 1.0.1
+
+- CI can be started by hand, without a commit, since a change in the repository's visibility or an upstream release can change a result while no line here changes.
+- CI's step that reports the engine pin no longer fails the job. `actions/checkout` fetches the submodule shallow and without tags, so `git -C engine describe --tags` exited with status 128; the step now prints the pinned commit when no tag names it.
+
 ## 1.0.0
 
 Split out of manuscript-engine, which was a GitHub template and so copied the build machinery into every paper permanently. This repository is the paper; the machinery arrives as a submodule.
