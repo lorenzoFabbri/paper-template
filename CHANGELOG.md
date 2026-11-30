@@ -4,8 +4,13 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
-## Unreleased
+## 1.1.0
 
+A document can now live in a folder of a study repository beside the others, sharing one engine, and can fill the numbers it reports from the analysis's exported results.
+
+- The engine is pinned at v3.4.0. Its suite, which `make check` runs, now builds a protocol and a manuscript from an engine one level up, as a study repository holds them, and its 14 checks pass under pandoc 3.14 and pandoc-crossref 0.3.26. It also fills result spans, and writes checklist anchors that reach the DOCX under pandoc 3.12 and later; `engine/CHANGELOG.md` has the rest.
+- A number the analysis produced is written as `[primary.rr]{.result digits=2}`, and the build prints the value under that key in the JSON file `paper.yml` names as `build.results-file`, rounded to that many decimal places; `build.results-big-mark` sets an optional thousands separator. The README's syntax table, its Write and Build sections and its study-repository section document the span, both settings and every condition that stops the build. `paper.yml`, and the `paper.yml` init writes, carry both settings commented out with a line saying what each does, and the README and `CLAUDE.md` init writes name them. `make test-init` uncomments them in a study document, checks that the numbers reach the DOCX, and checks that a key the file does not hold stops the build.
+- CI runs `make test-init`. It never ran init before, so nothing in CI could catch init refusing every fresh clone, as it did in 1.0.1. It installs pandoc 3.14 and pandoc-crossref v0.3.26b, the pair the engine's CI uses and its recorded renderings were made with, in place of 3.10.1 and 0.3.25.
 - `make init` runs on a fresh clone again. A clone carries the template's release tags, and init refused every one of them as the author's own refs, so no clone could be initialised. A tag whose commit a remote-tracking branch contains is now taken to be the template's; a branch, a stash or a tag on a commit no remote holds is still refused.
 - `make lint` passes on an initialised paper. It passed `.github/workflows/` to yamllint, which exits with an error on a missing path, and init deletes `.github/`. The workflow is now linted by the template's own part of the Makefile, which init removes along with it.
 - Init composes every file it writes before it writes any of them, and calls no `mktemp`. It used to rewrite `paper.yml` and the README, then fail on a `mktemp` that could not create its file, leaving a half-initialised tree. A failure while the files are being written now prints the checkout that restores them.
