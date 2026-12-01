@@ -81,13 +81,19 @@ jobs:
       - run: make lint
 
       # Every build runs in a network namespace with no interface but
-      # loopback, so a build that reached the network would fail here.
+      # loopback, so a build that reached the network would fail here. A new
+      # namespace starts with loopback down, and the engine's tests serve a
+      # stand-in for Zotero on 127.0.0.1, so it is brought up first.
       # make check runs the repository check after make docs, so it covers
       # the built documents as well as the tracked files.
       - name: Build every document, check the repository and run the engine's checks, offline
         run: |
           set -euo pipefail
-          offline() { sudo unshare --net -- sudo -u "$USER" env "PATH=$PATH" HOME="$HOME" "$@"; }
+          offline() {
+            sudo unshare --net -- sh -c \
+              'ip link set lo up && u=$1 p=$2 h=$3 && shift 3 && exec sudo -u "$u" env "PATH=$p" "HOME=$h" "$@"' \
+              sh "$USER" "$PATH" "$HOME" "$@"
+          }
           if offline curl -fsS -m 5 -o /dev/null https://github.com; then
             echo "the build namespace reaches the network; nothing below would prove offline" >&2
             exit 1

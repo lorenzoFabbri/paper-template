@@ -264,9 +264,13 @@ grep -qF 'Name et al. [@key]' "$t/paper.yml" \
 # Opening Zotero's document preferences does not stop a style download, since
 # Zotero checks the style before it shows them; installing the CSL file does.
 grep -q 'Add from File' "$t/README.md" || fail "the paper's README does not say to install the CSL file in Zotero"
-# shellcheck disable=SC2016  # the Makefile's own text, not a shell expansion
-grep -qF 'install $(ENGINE)/styles/$(CSL_NAME).csl in Zotero' "$t/engine/document.mk" \
+make -n -C "$t" docx-live 2>&1 | grep -F 'Add from File' >/dev/null \
     || fail "make docx-live does not say to install the CSL file in Zotero"
+# The engine answers a second make init in a paper; the template's own init
+# recipe must not shadow it once init has run.
+if ! out=$(make -C "$t" init 2>&1) || ! grep -F 'is already a document' <<<"$out" >/dev/null; then
+    fail "make init in an initialised paper does not say it is already a document"
+fi
 for tool in pdftotext unzip curl; do
     grep -q "$tool" "$t/README.md" || fail "the paper's README does not list $tool"
 done

@@ -555,7 +555,7 @@ print_readme() {
 ## Building
 
 ```sh
-make docx       # main.docx + supplement.docx
+make docx       # main.docx, and supplement.docx once the supplement has text
 make pdf        # main.pdf via Typst
 make bib        # refresh references.bib from Zotero
 make submit     # journal-ready bundle
@@ -651,7 +651,7 @@ This repository is one paper, written in Markdown and built by manuscript-engine
 - `paper.yml` is the only settings file: title, authors, affiliations, journal, citation style, Zotero collection, results file and the journal's limits. A new setting goes there, never into a Make variable, an environment variable or a second config file.
 - A number the analysis produced is a result span, `[key]{.result digits=N}`, read from the results file `paper.yml` names. Never type one.
 - `engine/` is a git submodule pinned to a tagged release of manuscript-engine. Never edit, add or delete anything under it. A change to the build is made in manuscript-engine, released there, and pinned with the commands in `README.md`.
-- `make docx` builds `build/main.docx` and `build/supplement.docx`, `make pdf` builds `build/main.pdf`, and `make submit` packages the bundle for the journal in `paper.yml`. `make check` runs the engine's test suite, `make lint` checks `paper.yml`, and `make clean` removes `build/`, which is not tracked.
+- `make docx` builds `build/main.docx`, and `build/supplement.docx` once the supplement has text, `make pdf` builds `build/main.pdf`, and `make submit` packages the bundle for the journal in `paper.yml`. `make check` runs the engine's test suite, `make lint` checks `paper.yml`, and `make clean` removes `build/`, which is not tracked.
 - `make bib` rewrites `references.bib` from Zotero, and `make docx-live` needs Zotero running. Both reach Zotero on 127.0.0.1:23119, and `make lint` fetches its pinned linter with uvx; no other target uses the network.
 MARKDOWN
 }
