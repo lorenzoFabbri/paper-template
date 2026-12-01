@@ -76,7 +76,12 @@ jobs:
           pandoc-crossref --version | head -1
           typst --version
           cat engine/tests/papers/TOOLING
-          git -C engine describe --tags
+          # The checkout fetches the pinned commit alone, without the tag on it
+          # once the engine's main has moved past that tag, so the tags are
+          # fetched before the pin is named.
+          git -C engine fetch --quiet --depth=1 origin 'refs/tags/*:refs/tags/*' || true
+          git -C engine describe --tags --exact-match 2>/dev/null \
+            || echo "engine pinned at $(git -C engine rev-parse HEAD), on no tag"
 
       - run: make lint
 

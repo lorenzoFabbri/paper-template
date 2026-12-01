@@ -4,6 +4,10 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
+## Unreleased
+
+- A study's CI fetches the engine's tags before naming the pin, and prints the commit when it still finds no tag. The checkout fetches the pinned commit alone, without the tag on it, once the engine's `main` has moved past that tag, so `git -C engine describe --tags` failed the build of every study whose pin was no longer the engine's newest commit. `make test-init` runs the step on an engine with no tags and no remote to fetch them from.
+
 ## 1.3.0
 
 `make init` lays out a whole study as well as a paper, a folder per document beside the study's analysis, results and repository check, so a study no longer starts from a template of its own. The engine is pinned at v3.8.0, and `paper.yml`, which init now writes by filling in the template's own, describes the settings that engine added. Init asks again after a wrong answer at a terminal, refuses more of what it could not undo, and `make test-init` covers every path it takes and every refusal.

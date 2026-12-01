@@ -1019,6 +1019,18 @@ carries_text "$t/README.md" "the study's" "${shared_text[@]}"
 check "make docs fails in the study" make -C "$t" docs
 check "make lint fails or warns in the study" lint_clean "$t"
 check "the study's repository check fails" make -C "$t" check-repository
+# CI's step that names the engine pin runs where the engine has no tags and no
+# remote it can fetch them from, as a checkout can leave it.
+g="$WORK/notags"
+mkdir -p "$g"
+git clone -q --no-tags --no-checkout "$ENGINE_SRC" "$g/engine"
+git -C "$g/engine" checkout -q "$engine_under_test"
+git -C "$g/engine" tag -l | xargs git -C "$g/engine" tag -d >/dev/null 2>&1 || true
+git -C "$g/engine" remote set-url origin "$WORK/nowhere"
+pin_step=$(yq '.jobs.build.steps[] | select(.name == "Versions and engine pin") | .run' "$t/.github/workflows/build.yml")
+[[ -n "$pin_step" ]] || fail "the study's CI has no step naming the engine pin"
+(cd "$g" && bash -e -c "$pin_step") >"$WORK/notags.log" 2>&1 \
+    || fail "the study's CI step naming the engine pin fails on an engine without tags"
 # A home path on the first of many lines of a built document, far longer than
 # a pipe's buffer: the check must find it, however early its grep sees the
 # match.
