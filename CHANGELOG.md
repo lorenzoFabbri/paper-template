@@ -4,7 +4,9 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
-## Unreleased
+## 1.3.0
+
+`make init` lays out a whole study as well as a paper, a folder per document beside the study's analysis, results and repository check, so a study no longer starts from a template of its own. The engine is pinned at v3.8.0, and `paper.yml`, which init now writes by filling in the template's own, describes the settings that engine added. Init asks again after a wrong answer at a terminal, refuses more of what it could not undo, and `make test-init` covers every path it takes and every refusal.
 
 - The README says that a cover letter, as `cover-letter.docx`, `.pdf` or `.md` beside `paper.yml`, goes into the bundle, and that a figure's format is the one the journal profile asks for, which `make submit` checks.
 - A study's README and `CLAUDE.md` describe its documents as every folder at the root that holds a `paper.yml`, where they listed the folders init made and went stale when one was added. The README has a section "Add a document" with the commands, at the template release the study came from, and says authors are set per document. Both say to start Claude Code at the study's root, since a session started inside a document folder does not load `.claude/settings.json`. When init adds a document to a study, its closing message lists only what the study's root lacks, and says so when it lacks nothing. The template README's commands for a new document clone the release the study's documents came from, into `letter/`. `make test-init` checks the instruction, the release in the study's README, that the closing message asks a hand-made study for each missing file and nothing more, and that it asks a study init made for nothing.
