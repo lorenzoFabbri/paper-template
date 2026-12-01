@@ -35,6 +35,12 @@ case_name=""
 start() { case_name="$1"; echo "[test-init] $case_name"; }
 fail() { echo "[test-init] FAIL $case_name: $*" >&2; failures=$((failures + 1)); }
 check() { local what="$1"; shift; "$@" >/dev/null 2>&1 || fail "$what"; }
+# make lint exits 0 on a yamllint warning, so its output is read as well.
+lint_clean() {
+    local out
+    out=$(make -C "$1" lint 2>&1) || return 1
+    ! grep -E '(warning|error) ' <<<"$out" >/dev/null
+}
 # A grep that ends a pipe reads its whole input, with >/dev/null rather than
 # -q: grep -q exits at the first match, and under pipefail the writer's
 # broken pipe would then decide the check.
@@ -287,7 +293,7 @@ grep -q '^# Writing this paper' "$t/CLAUDE.md" 2>/dev/null || fail "init wrote n
 grep -q 'paper.yml. is the only settings file' "$t/CLAUDE.md" || fail "the paper's CLAUDE.md does not name paper.yml as the only settings file"
 grep -q 'Never edit, add or delete anything under it' "$t/CLAUDE.md" || fail "the paper's CLAUDE.md does not forbid editing the engine"
 check "make docx fails on the initialised paper" make -C "$t" docx
-check "make lint fails on the initialised paper" make -C "$t" lint
+check "make lint fails or warns on the initialised paper" lint_clean "$t"
 c="$WORK/coauthor"
 git clone -q --no-recurse-submodules "$t" "$c" && local_engine "$c"
 check "a co-author's clone does not build" make -C "$c" docx
@@ -961,7 +967,7 @@ carries_text "$t/README.md" "the study's" "${shared_text[@]}"
 [[ "$(git -C "$t" ls-tree HEAD engine | awk '{ print $3 }')" == "$engine_under_test" ]] \
     || fail "the study's engine pin is not the one the clone had"
 check "make docs fails in the study" make -C "$t" docs
-check "make lint fails in the study" make -C "$t" lint
+check "make lint fails or warns in the study" lint_clean "$t"
 check "the study's repository check fails" make -C "$t" check-repository
 # A home path on the first of many lines of a built document, far longer than
 # a pipe's buffer: the check must find it, however early its grep sees the

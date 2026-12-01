@@ -396,18 +396,18 @@ author:
     correspondence: true
     email: $(yq_quote "$author_email")
     orcid: $(yq_quote "$author_orcid")
-  # A second author: copy, uncomment, and add as many as the paper has.
-  # - name: ""
-  #   institute: [inst1, inst2]
-  #   email: ""
-  #   orcid: ""
+# A second author: copy, uncomment, and add as many as the paper has.
+#   - name: ""
+#     institute: [inst1, inst2]
+#     email: ""
+#     orcid: ""
 
 institute:
   - id: inst1
     name: $(yq_quote "$institute")
-  # A second affiliation, for an author who lists it.
-  # - id: inst2
-  #   name: ""
+# A second affiliation, for an author who lists it.
+#   - id: inst2
+#     name: ""
 
 keywords: []
 
