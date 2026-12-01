@@ -389,6 +389,18 @@ suite_ran() {
     grep -q '^\[tests\] summary:' <<< "$out" || return 1
     ! grep '^\[tests\] FAIL' <<< "$out" | grep -v 'output differs from the recorded rendering' >/dev/null
 }
+# suite_reached <folder> <engine>: make check in the folder would run that
+# engine's test suite. The suite takes minutes, and the gate's own make check
+# runs it, so it runs once here, at a study's root, and elsewhere make -n shows
+# the command it would run.
+suite_reached() {
+    local cmd
+    cmd=$(make -n -C "$1" check 2>/dev/null | grep -E 'tests/run-tests\.sh"?$') || return 1
+    cmd=${cmd//\"/}
+    cmd=${cmd#"${cmd%%[![:space:]]*}"}
+    (cd "$1" && [[ -x "$cmd" ]] \
+        && [[ "$(cd "$(dirname "$cmd")/.." && pwd -P)" == "$(cd "$2" && pwd -P)" ]])
+}
 
 ############  A document one level below the engine it shares  #############
 
@@ -402,7 +414,7 @@ awk '/^ENGINE := engine$/{ print "ENGINE := ../engine"; next } { print }' "$WORK
 for target in docx pdf submit lint; do
     check "make -C manuscript $target fails" make -C "$L/manuscript" "$target"
 done
-check "make -C manuscript check did not run the engine's suite" suite_ran "$L/manuscript"
+check "make -C manuscript check did not run the engine's suite" suite_reached "$L/manuscript" "$L/engine"
 
 ############  The syntax table comes from the template's README  ############
 
@@ -787,7 +799,7 @@ grep -q 'git add manuscript' "$WORK/study.log" || fail "init does not tell the a
 for target in docx pdf submit lint; do
     check "make -C manuscript $target fails from the study's root" make -C "$s/manuscript" "$target"
 done
-check "make -C manuscript check did not run the engine's suite" suite_ran "$s/manuscript"
+check "make -C manuscript check did not run the engine's suite" suite_reached "$s/manuscript" "$s/engine"
 
 start "a second document shares the study's engine"
 copy_template "$s" protocol
@@ -809,7 +821,7 @@ start "a document with no journal builds, and refuses only to package"
 for target in docx pdf lint clean; do
     check "make -C protocol $target fails without a journal" make -C "$s/protocol" "$target"
 done
-check "make -C protocol check did not run the engine's suite without a journal" suite_ran "$s/protocol"
+check "make -C protocol check did not run the engine's suite without a journal" suite_reached "$s/protocol" "$s/engine"
 if make -C "$s/protocol" submit >"$WORK/nojournal.log" 2>&1; then
     fail "make submit packaged a document with no journal"
 fi
