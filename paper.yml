@@ -22,32 +22,37 @@ short-title: ""
 #                      and an "authors contributed equally" note
 #   orcid              bare iD or full https://orcid.org/ URL, either accepted;
 #                      listed in an ORCID block under the correspondence line
+#
+# A second author is commented out at the end of the list: uncomment it, and
+# copy it for each further author.
 author:
   - name: ""
     institute: [inst1]
     correspondence: true
     email: ""
     orcid: ""
-# A second author: copy, uncomment, and add as many as the paper has.
 #   - name: ""
 #     institute: [inst1, inst2]
 #     email: ""
 #     orcid: ""
 
 # Institute keys: `id`, referenced by authors above, and `name`. The numeric
-# superscript index is assigned in declaration order.
+# superscript index is assigned in declaration order. A second affiliation is
+# commented out at the end of the list, for an author who lists it.
 institute:
   - id: inst1
     name: ""
-# A second affiliation, for an author who lists it.
 #   - id: inst2
 #     name: ""
 
+# Printed as the abstract's last line, "Keywords: a, b", in the DOCX and the
+# PDF; [] prints none.
 keywords: []
 
 build:
-  # Journal key → the engine's styles/submission-rules/<journal>.yml. Drives
-  # `make submit`: file naming, and the checklists unless `checklists` below
+  # Journal key → a profile of the paper's own in submission-rules/<journal>.yml
+  # beside this file, else the engine's styles/submission-rules/<journal>.yml.
+  # Drives `make submit`: file naming, and the checklists unless `checklists` below
   # names them. Empty for a document no journal receives, such as a protocol;
   # `make submit` then refuses.
   journal: aje
@@ -57,14 +62,29 @@ build:
   # journal profile's list, because which apply depends on the study's design.
   # checklists: [strobe, record]
 
-  # Citation style → the engine's styles/<csl>.csl. Under a numeric style,
-  # such as vancouver, ama or nature, an author named in the text is written
+  # Citation style: one the engine ships, ama, apa, nature or vancouver, or the
+  # path to a .csl file of the paper's own from this folder, such as
+  # styles/my-journal.csl. Left empty, the paper cites in APA. Under a numeric
+  # style, such as vancouver, ama or nature, an author named in the text is written
   # `Name et al. [@key]`, and the build stops on `@key` in running text, which
   # only an author-date style such as apa prints with the author's name.
   csl: vancouver
 
   # Typst theme → the engine's templates/typst/<typst-theme>.typ.
   typst-theme: default
+
+  # Layout of the DOCX and the PDF alike. Unset, both number every line,
+  # double-space and number the pages, for review.
+  # line-numbers: true
+  # line-spacing: double     # single, 1.5 or double
+  # page-numbers: true
+
+  # Where `make submit` puts tables and figures in the manuscript it builds,
+  # each inline, end or separate. Unset, the journal profile says, else
+  # separate files. build/main.docx keeps them in place.
+  # placement:
+  #   tables: end
+  #   figures: separate
 
   # Better BibTeX collection name, from which `make bib` rewrites
   # references.bib. Give the full path from the library root; leave empty if
@@ -89,3 +109,8 @@ build:
     abstract: ~
     main_text: ~
     references: ~
+
+# The Zotero `make bib` and `make docx-live` ask: zotero, the default, or
+# jurism, the variant for legal citation, on its own port.
+# zotero:
+#   client: jurism

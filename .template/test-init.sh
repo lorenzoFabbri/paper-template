@@ -267,6 +267,16 @@ grep -qx '  # results-file: results/results.json' "$t/paper.yml" \
 # template's file alone: init fills that file in.
 same_comments "$SRC/paper.yml" "$t/paper.yml" \
     || fail "the paper.yml init writes does not carry the template's comments line for line"
+# Every commented example in paper.yml is valid for the pinned engine: switched
+# on, the paper still lints, builds both outputs, and reads as written.
+e="$WORK/examples"
+git clone -q --no-recurse-submodules "$t" "$e" && local_engine "$e"
+sed -E 's/^( *)# ( *(- )?[a-z][a-z-]*:( .*)?)$/\1\2/' "$t/paper.yml" > "$e/paper.yml"
+check "the paper.yml examples, switched on, do not lint cleanly" lint_clean "$e"
+check "the paper.yml examples, switched on, stop make docx" make -C "$e" docx
+check "the paper.yml examples, switched on, stop make pdf" make -C "$e" pdf
+[[ "$(yq -r '[.build.line-spacing, .build.placement.tables, .zotero.client, (.author | length), (.institute | length)] | join(" ")' "$e/paper.yml")" == "double end jurism 2 2" ]] \
+    || fail "paper.yml lacks an example: layout, placement, Zotero client, second author or affiliation"
 # The default style is numeric, under which the build stops on an in-text @key.
 grep -qF 'Name et al. [@key]' "$t/README.md" \
     || fail "the paper's README does not say how to name an author under a numeric style"

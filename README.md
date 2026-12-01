@@ -39,16 +39,17 @@ Metadata and settings live in `paper.yml` and nowhere else: title, authors, affi
 | a citation | `[@key]` or `[@one; @two]` |
 | an author named in the sentence | `Name et al. [@key]` under a numeric style, the default Vancouver, AMA and Nature among them; `@key` in running text only under an author-date style such as APA, because under a numeric style the build stops on it |
 | a figure | `![Caption.](figures/flow.png){#fig:flow}`, referenced as `@fig:flow` |
+| a figure in panels | a `::: {#fig:exposure}` div holding each panel, `![Men.](figures/men.png){#fig:exposure-men}`, and ending with the figure's caption; `@fig:exposure-men` prints "Figure 2a" |
 | a table | a `::: {#tbl:baseline}` div holding the caption, referenced as `@tbl:baseline` |
 | a reference to a section | `{#sec:methods}` on its heading, referenced as `@sec:methods`, which prints the heading's title, "Methods", because no heading is numbered |
 | the reference list | an empty `::: {#refs}` div where the list goes; the skeleton has one under `# References {.unnumbered}`, before the supplement boundary. Without a div, the build puts a References heading and the list before the supplement boundary, and `reference-section-title` in `paper.yml` changes the heading's words |
 | the supplement boundary | `# Supplementary Material {#sec:supp}` |
 | a checklist anchor | `{.checklist-strobe-4}` on a heading, or a `::: {.checklist-record-6}` div; any instrument |
 | a Word paragraph style | `::: {.style-abstract}` |
-| a note to a co-author | `[text]{.coauthor-comment author="AL" date="2026-08-12"}`, highlighted in every output so it is never mistaken for prose |
+| a note to a co-author | `[the note]{.coauthor-comment author="AL" date="2026-08-12"}` at a point, or `[the passage]{.coauthor-comment author="AL" note="the note"}` about a passage: a Word comment in the DOCX, highlighted in the PDF, and `make submit` stops while one remains |
 | a number from the analysis | `[primary.rr]{.result digits=2}`, the value the results file holds under `primary.rr`, rounded to two decimal places |
 
-Figures are files you drop in `figures/` and reference by path, in the format the journal profile asks for (several ask for PDF), which `make submit` checks. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. `make docx` and `make pdf` show each table in place, under its numbered caption, read from that file, and warn while a placeholder has no file yet. Neither is authored inline, and both directories start empty.
+Figures are files you drop in `figures/` and reference by path, in the format the journal profile asks for (several ask for PDF), which `make submit` checks. A table is a file in `tables/`, produced by whatever makes your tables and named after its placeholder: `tables/baseline.docx` for `{#tbl:baseline}`, in the format the journal profile asks for. `make docx` and `make pdf` show each table in place, under its numbered caption, read from that file, and warn while a placeholder has no file yet. A figure kept as PDF, EPS or TIFF is shown in the DOCX and the PDF through the PNG of the same name beside it, which you add, and `make submit` sends whichever of the two the profile accepts. Neither figures nor tables are authored inline, and both directories start empty.
 
 Numbering is automatic and consistent across the main document and the supplement: main items are `Figure 1`, supplementary items are `Figure S1`, and a reference from the main text to a supplementary figure resolves correctly because both builds see the whole manuscript.
 
@@ -87,13 +88,15 @@ Rounding is the one R's `formatC(x, format = "f", digits = d)` and `sprintf` use
 
 ```sh
 make docx       # build/main.docx, and build/supplement.docx once the supplement has text
-make pdf        # build/main.pdf, double-spaced and line-numbered for review
+make pdf        # build/main.pdf, the main text and then the supplement
 make bib        # refresh references.bib from your Zotero collection
 make submit     # a journal-ready bundle for the journal in paper.yml
 make check      # build the engine's test papers, compare each with its recorded rendering and check it against its source
 make lint       # yamllint over paper.yml; before init, also yamllint over both CI workflows, shellcheck over the scripts in .template/ and a JSON check of the study's Claude Code settings
 make clean      # remove build/
 ```
+
+The DOCX and the PDF are laid out for review, with every line and page numbered and the text double-spaced, until `paper.yml` sets `line-numbers`, `line-spacing` or `page-numbers`; `engine/README.md` under "Page layout" gives their values. Each `make docx` also writes `build/numbering.tsv`, the number each figure, table and equation label printed, so comparing it with an earlier build's shows what a revision renumbered.
 
 Everything in `build/` is reproducible from `main.md`, `paper.yml` and the files they name, the results file among them, so none of it is tracked.
 
@@ -103,6 +106,8 @@ Every build stops rather than print a number it cannot trace: when a result span
 
 `make docx` renders citations with citeproc from the committed `references.bib`. It needs no Zotero and no network, so a co-author who clones the repo can build it.
 
+`build.csl` in `paper.yml` names the citation style: `ama`, `apa`, `nature` or `vancouver`, which the engine ships, or the path to a `.csl` file of your own from the folder `paper.yml` is in, such as `styles/my-journal.csl`. Left empty, the paper cites in APA.
+
 `make bib` refreshes `references.bib` from the Zotero collection named in `paper.yml`. Give the collection's path from the library root, with a slash between a collection and the one nested inside it:
 
 ```yaml
@@ -110,13 +115,15 @@ build:
   zotero-collection: "Projects/My study"
 ```
 
+With Juris-M in place of Zotero, set `client: jurism` under a top-level `zotero:` in `paper.yml`, and `make bib` and `make docx-live` ask Juris-M instead.
+
 ## Revision, and the Word problem
 
 Once reviews come back, the document usually stops being Markdown and becomes a `.docx` passed between co-authors. That is fine, but citations added in Word during that phase have to be real Zotero citations, or the numbering and the bibliography come apart.
 
 `make docx-live` builds for that handoff. Its citations are Zotero field codes rather than formatted text, so anyone with Zotero and the Word plugin can insert, refresh and restyle references inside the document. It needs Zotero running with Better BibTeX, and it is the one build that is not reproducible offline.
 
-Before the first Refresh, install the engine's copy of the document's citation style in Zotero, once: in Zotero's Settings, Cite, choose Add from File… and pick the file in `engine/styles/` that `build.csl` names, `engine/styles/vancouver.csl` for the default; every later document in that style then refreshes directly. The live DOCX names its style by the id that file declares, and a Zotero with no installed style of that id downloads one from zotero.org on the first Refresh, without asking, which may be a different revision from the one `make docx` used. Opening the document preferences in Word first does not prevent the download, because Zotero checks the style before it shows them. Until the first Refresh, each citation shows as `<Do Zotero Refresh: …>`, the placeholder the Refresh replaces; `engine/README.md`, under "Live citations in Word", has the details.
+Before the first Refresh, install the engine's copy of the document's citation style in Zotero, once: in Zotero's Settings, Cite, choose Add from File… and pick the file `build.csl` names, `engine/styles/vancouver.csl` for the template's default or your own `.csl` file; every later document in that style then refreshes directly. The live DOCX names its style by the id that file declares, and a Zotero with no installed style of that id downloads one from zotero.org on the first Refresh, without asking, which may be a different revision from the one `make docx` used. Opening the document preferences in Word first does not prevent the download, because Zotero checks the style before it shows them. Until the first Refresh, each citation shows as `<Do Zotero Refresh: …>`, the placeholder the Refresh replaces; `engine/README.md`, under "Live citations in Word", has the details.
 
 A bracketed `[@key]` becomes a field. Under an author-date style, an in-text `@key` becomes the author's name followed by a field; under a numeric style `make docx-live` stops on it, as `make docx` and `make pdf` do, and the name is written by hand before a bracketed citation. A key that is not in your library fails the build rather than passing quietly, because a citation that looks finished and cannot be refreshed is worse than no build at all.
 
@@ -148,7 +155,9 @@ build:
     references: ~
 ```
 
-`engine/styles/submission-rules/` holds one file per journal, describing what the journal wants each file called and what it requires alongside the manuscript. Each carries a `verified` flag and the URL it was read from; packaging against an unverified profile warns.
+`engine/styles/submission-rules/` holds one file per journal, describing what the journal wants each file called and what it requires alongside the manuscript. Each carries a `verified` flag and the URL it was read from; packaging against an unverified profile warns. For a journal the engine has no profile for, or to read one differently, keep a profile of your own in `submission-rules/<journal>.yml` beside `paper.yml`, in the schema `engine/styles/submission-rules/README.md` gives: `make submit` uses it before the engine's of the same name and prints which file it used.
+
+`make submit` builds the manuscript the journal receives into `build/submission/` and leaves `build/main.docx` as co-authors read it. Tables and figures go in place, at the end, or as captions with the files sent separately, as `build.placement` in `paper.yml` says, else the journal's profile, else separately.
 
 A profile also names the reporting checklists the journal's usual article needs, but which apply depends on the study's design, so `paper.yml` can name them instead, and its list replaces the profile's. `make submit` then says which list it used beside the profile's, and expects each checklist as a file in `checklists/` named after it, such as `checklists/strobe.pdf`:
 
