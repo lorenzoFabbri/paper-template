@@ -56,6 +56,10 @@ cd "$ROOT"
 ROOT=$(pwd -P)
 
 [[ -f "$ROOT/Makefile" ]] || die "$ROOT does not look like the template (no Makefile)."
+# paper.yml is written by filling in the template's own with yq, the one the
+# engine reads it with: mikefarah's, not the Python wrapper of the same name.
+yq --version 2>/dev/null | grep mikefarah >/dev/null \
+    || die "init needs mikefarah's yq (https://github.com/mikefarah/yq), as the engine does; the README's Requirements say how to install it."
 
 # The template's own development checkout carries this key in its local
 # configuration, which no clone copies; on that checkout init would rewrite
@@ -362,8 +366,6 @@ collection=$(ask "Zotero collection path, such as Projects/My study (blank if yo
 
 # Every answer is written as a double-quoted YAML scalar, so an affiliation
 # containing a colon, or a title containing a quote, stays valid YAML.
-yq_quote() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
-
 # Each file is printed by a function and captured, because bash 3.2, which
 # macOS ships, misparses a here-document written inside $( ).
 # A paper keeps its analysis's output in its own repository, so its example is
@@ -378,75 +380,24 @@ print_results_file() {
     fi
 }
 
+# print_paper_yml <journal> <results file> prints the template's own paper.yml
+# with the answers filled in, so its comments, which say what each setting
+# does, live in that one file. yq drops blank lines, so each is carried through
+# it as a marker comment, which yq may indent.
 print_paper_yml() {
-    cat <<YAML
-# The only file this paper needs you to edit.
-#
-# Read twice: Pandoc consumes the whole file as --metadata-file, and the
-# engine's document.mk reads the \`build:\` block with yq.
-
-title: $(yq_quote "$title")
-short-title: $(yq_quote "$short_title")
-
-# Author keys, all rendered: name, institute (ids from the block below),
-# correspondence, email, equal_contributor, orcid.
-author:
-  - name: $(yq_quote "$author_name")
-    institute: [inst1]
-    correspondence: true
-    email: $(yq_quote "$author_email")
-    orcid: $(yq_quote "$author_orcid")
-# A second author: copy, uncomment, and add as many as the paper has.
-#   - name: ""
-#     institute: [inst1, inst2]
-#     email: ""
-#     orcid: ""
-
-institute:
-  - id: inst1
-    name: $(yq_quote "$institute")
-# A second affiliation, for an author who lists it.
-#   - id: inst2
-#     name: ""
-
-keywords: []
-
-build:
-  # A file in engine/styles/submission-rules/, which \`make submit\` packages
-  # for. Empty for a document no journal receives; \`make submit\` then refuses.
-  journal: $(yq_quote "$1")
-
-  # Reporting checklists \`make submit\` puts in the bundle, each a file in
-  # checklists/ named after it, such as checklists/strobe.pdf. Replaces the
-  # journal profile's list, because which apply depends on the study's design.
-  # checklists: [strobe, record]
-
-  # A file in engine/styles/. Under a numeric style, such as vancouver, ama or
-  # nature, an author named in the text is written \`Name et al. [@key]\`, and
-  # the build stops on \`@key\` in running text, which only an author-date
-  # style such as apa prints with the author's name.
-  csl: $(yq_quote "$csl")
-  typst-theme: "default"
-  zotero-collection: $(yq_quote "$collection")
-
-  # The analysis's exported JSON, relative to this file; [key]{.result digits=N} reads it.
-$(print_results_file "$2")
-
-  # Thousands separator for those numbers, as R's big.mark; none when unset.
-  # results-big-mark: ","
-
-  # Limits for the journal above, copied from its author instructions when you
-  # choose it. \`make submit\` checks the manuscript against them and refuses to
-  # package a paper that exceeds one. Leave a limit as ~ to skip that check.
-  #
-  # They live here rather than in the journal profile because a limit read from
-  # a publisher's page goes stale, and the person who can tell whether it is
-  # still right is the one about to submit.
-  limits:
-    abstract: ~
-    main_text: ~
-    references: ~
-YAML
+    sed 's/^$/#__blank__/' "$ROOT/paper.yml" \
+        | title="$title" short_title="$short_title" author_name="$author_name" \
+          author_email="$author_email" author_orcid="$author_orcid" \
+          institute="$institute" journal="$1" csl="$csl" collection="$collection" \
+          yq '.title = strenv(title) | .["short-title"] = strenv(short_title)
+              | .author[0].name = strenv(author_name)
+              | .author[0].email = strenv(author_email)
+              | .author[0].orcid = strenv(author_orcid)
+              | .institute[0].name = strenv(institute)
+              | .build.journal = strenv(journal) | .build.csl = strenv(csl)
+              | .build["zotero-collection"] = strenv(collection)' - \
+        | sed -e 's/^ *#__blank__$//' \
+              -e "s|^  # results-file: results/results.json\$|$(print_results_file "$2")|"
 }
 # A paper's paper.yml, or one per document of a study, in the order of docs.
 paper_ymls=()

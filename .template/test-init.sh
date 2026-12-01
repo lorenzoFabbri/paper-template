@@ -35,6 +35,13 @@ case_name=""
 start() { case_name="$1"; echo "[test-init] $case_name"; }
 fail() { echo "[test-init] FAIL $case_name: $*" >&2; failures=$((failures + 1)); }
 check() { local what="$1"; shift; "$@" >/dev/null 2>&1 || fail "$what"; }
+# same_comments <template paper.yml> <written paper.yml>: the two hold the same
+# comment and blank lines in the same order, apart from the results-file line,
+# which a study document has switched on.
+same_comments() {
+    diff <(grep -E '^ *(#|$)' "$1" | grep -v 'results-file: ') \
+         <(grep -E '^ *(#|$)' "$2" | grep -v 'results-file: ') >/dev/null
+}
 # make lint exits 0 on a yamllint warning, so its output is read as well.
 lint_clean() {
     local out
@@ -256,6 +263,10 @@ grep -q 'split into its own document' "$t/README.md" && fail "the paper's README
 grep -q 'tables/baseline.docx' "$t/README.md" || fail "the paper's README does not say how a table file is named"
 grep -qx '  # results-file: results/results.json' "$t/paper.yml" \
     || fail "the paper's results-file example does not point inside the paper"
+# The comments of paper.yml say what each setting does, and live in the
+# template's file alone: init fills that file in.
+same_comments "$SRC/paper.yml" "$t/paper.yml" \
+    || fail "the paper.yml init writes does not carry the template's comments line for line"
 # The default style is numeric, under which the build stops on an in-text @key.
 grep -qF 'Name et al. [@key]' "$t/README.md" \
     || fail "the paper's README does not say how to name an author under a numeric style"
@@ -476,6 +487,17 @@ refused "a journal with no profile" "no journal profile 'nosuch'" \
     $'paper\nTitle\nShort\nName\ne\no\nAff\nnosuch\nvancouver\ncollection\ny\n' true
 refused "a citation style with no file" "no citation style 'nosuch'" \
     $'paper\nTitle\nShort\nName\ne\no\nAff\naje\nnosuch\ncollection\ny\n' true
+start "refuses: a yq that is not mikefarah's"
+mkdir -p "$WORK/shims/pyyq"
+printf '#!/bin/sh\necho "yq 3.4.3"\n' > "$WORK/shims/pyyq/yq"
+chmod +x "$WORK/shims/pyyq/yq"
+t="$WORK/refuse-pyyq"
+fresh_clone "$t"
+if run_init "$t" "$t.log" "${answers}y" "$WORK/shims/pyyq:$WORK/shims/nomktemp"; then
+    fail "init did not refuse"
+fi
+grep -F "needs mikefarah's yq" "$t.log" >/dev/null || fail "the refusal does not name the yq init needs"
+[[ -z "$(git -C "$t" status --porcelain)" ]] || fail "a refused init changed the working tree"
 refused "an existing __paper_init branch" '__paper_init already exists' "${answers}y" \
     git branch __paper_init
 refused "a layout that is neither paper nor study" 'answer paper or study' \
@@ -959,6 +981,8 @@ grep -qF "git clone --depth 1 --branch v$version " "$t/README.md" \
     || fail "the study's README does not copy a new document at v$version"
 for d in protocol analysis-plan manuscript; do
     grep -qx '  results-file: \.\./results/results\.json' "$t/$d/paper.yml" || fail "$d/ does not read the study's results file"
+    same_comments "$SRC/paper.yml" "$t/$d/paper.yml" \
+        || fail "$d/paper.yml does not carry the template's comments line for line"
 done
 grep -q '{{' "$t/README.md" "$t/CLAUDE.md" && fail "a placeholder survives in the README or CLAUDE.md"
 awk '/^\| To write \| Use \|$/ { f = 1 } f && !/^\|/ { exit } f' "$SRC/README.md" > "$WORK/whole.want"

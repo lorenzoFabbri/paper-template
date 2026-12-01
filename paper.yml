@@ -1,20 +1,17 @@
-# paper.yml — the only file a new paper edits.
+# paper.yml: the only file a paper edits.
 #
 # Read twice: Pandoc consumes the whole file as --metadata-file, and the
 # engine's document.mk reads the `build:` block with yq. Everything Pandoc
 # does not recognise it ignores, so build settings and manuscript metadata
 # coexist here rather than being split across a Makefile, a metadata file and
 # the shell.
-#
-# `make init` fills this in from what it asks you. Editing it by hand is
-# equally valid.
 
 title: ""
 short-title: ""
 
 # Author keys, all of which are rendered. Normalised by
-# engine/filters/scholarly-metadata.lua, laid out by
-# engine/filters/author-info-blocks.lua:
+# the engine's filters/scholarly-metadata.lua, laid out by its
+# filters/author-info-blocks.lua:
 #
 #   name               full name as it should appear in the byline
 #   institute          list of ids from the `institute:` block below; the
@@ -49,7 +46,7 @@ institute:
 keywords: []
 
 build:
-  # Journal key → engine/styles/submission-rules/<journal>.yml. Drives
+  # Journal key → the engine's styles/submission-rules/<journal>.yml. Drives
   # `make submit`: file naming, and the checklists unless `checklists` below
   # names them. Empty for a document no journal receives, such as a protocol;
   # `make submit` then refuses.
@@ -60,13 +57,13 @@ build:
   # journal profile's list, because which apply depends on the study's design.
   # checklists: [strobe, record]
 
-  # Citation style → engine/styles/<csl>.csl. Under a numeric style, such as
-  # vancouver, ama or nature, an author named in the text is written
+  # Citation style → the engine's styles/<csl>.csl. Under a numeric style,
+  # such as vancouver, ama or nature, an author named in the text is written
   # `Name et al. [@key]`, and the build stops on `@key` in running text, which
   # only an author-date style such as apa prints with the author's name.
   csl: vancouver
 
-  # Typst theme → engine/templates/typst/<typst-theme>.typ.
+  # Typst theme → the engine's templates/typst/<typst-theme>.typ.
   typst-theme: default
 
   # Better BibTeX collection name, from which `make bib` rewrites
