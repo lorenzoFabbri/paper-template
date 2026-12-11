@@ -208,7 +208,7 @@ git add .gitmodules engine && git commit -m "Add manuscript-engine"
 Then, for each document, copy the template into its folder without the template's git history, and run init there:
 
 ```sh
-git clone --depth 1 --branch v1.3.1 https://github.com/lorenzoFabbri/paper-template.git letter
+git clone --depth 1 --branch v1.4.0 https://github.com/lorenzoFabbri/paper-template.git letter
 rm -rf letter/.git
 make -C letter init
 git add letter && git commit -m "Start the letter"
@@ -221,7 +221,7 @@ A protocol or an analysis plan goes to a data holder and an ethics committee rat
 Because init writes nothing at the study's root, the root has to provide three files that every document relies on. A study made by `make init` has all three already. When init finishes it lists whichever the root lacks; in a study made by hand, write each once, and they cover every document you add later:
 
 - `.gitignore`, with a rule that keeps each document's `build/` folder out of git. The line `build/` ignores a folder of that name anywhere in the study; `/manuscript/build/`, one line per document, ignores only those. Add it before the first build, or `git add manuscript` takes the built files along.
-- `README.md`, with a pointer to the authoring syntax, which is the table under "Write" in this README. Link it at the template release your documents came from, as `https://github.com/lorenzoFabbri/paper-template/blob/v1.3.1/README.md#write`, so the link keeps describing the syntax your engine understands.
+- `README.md`, with a pointer to the authoring syntax, which is the table under "Write" in this README. Link it at the template release your documents came from, as `https://github.com/lorenzoFabbri/paper-template/blob/v1.4.0/README.md#write`, so the link keeps describing the syntax your engine understands.
 - `CLAUDE.md`, with instructions for Claude Code that cover every document: prose goes in each folder's `main.md`; the folder's `paper.yml` is its only settings file; the authoring syntax is the table the README links, and the build understands nothing else; nothing under `engine/` is ever edited, because a change to the build is made in manuscript-engine and reaches the study by moving the pin; and each target runs from the study's root as `make -C <folder> <target>`.
 
 Every target then runs from the study's root as `make -C manuscript <target>`, or as plain `make <target>` inside the folder. The commands that move the engine to a newer release, under "The engine" below, are run from the study's root and move every document at once.
