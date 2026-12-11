@@ -7,6 +7,7 @@ The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 ## Unreleased
 
 - The engine is pinned at v3.9.0: the PDF sets paragraphs apart, `make bib` writes `references.bib` as Better BibTeX's BibLaTeX export, so a report's type prints without braces, and `build.typst-theme` takes the path to a theme of the paper's own. `engine/CHANGELOG.md` gives the details.
+- `paper.yml`, and so the one init writes, says that `typst-theme` is the engine's `default` or the path to a `.typ` file of the paper's own, where it said the theme was always a file in the engine.
 
 ## 1.3.1
 

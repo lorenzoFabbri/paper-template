@@ -70,7 +70,10 @@ build:
   # only an author-date style such as apa prints with the author's name.
   csl: vancouver
 
-  # Typst theme → the engine's templates/typst/<typst-theme>.typ.
+  # Typst theme of the PDF: the one the engine ships, default, or the path to a
+  # .typ file of the paper's own from this folder, such as
+  # themes/my-journal.typ, best started as a copy of
+  # engine/templates/typst/default.typ.
   typst-theme: default
 
   # Layout of the DOCX and the PDF alike. Unset, both number every line,
