@@ -201,7 +201,7 @@ To add a document to a study that already exists, whether init made it or not, c
 
 ```sh
 git submodule add -b release https://github.com/lorenzoFabbri/manuscript-engine.git engine
-git -C engine checkout v3.8.0
+git -C engine checkout v3.9.0
 git add .gitmodules engine && git commit -m "Add manuscript-engine"
 ```
 

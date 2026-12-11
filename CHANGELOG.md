@@ -4,6 +4,10 @@ Changes to the template. A paper cloned from it does not carry this file; `make 
 
 The engine has its own changelog, at `engine/CHANGELOG.md`, and its own version.
 
+## Unreleased
+
+- The engine is pinned at v3.9.0: the PDF sets paragraphs apart, `make bib` writes `references.bib` as Better BibTeX's BibLaTeX export, so a report's type prints without braces, and `build.typst-theme` takes the path to a theme of the paper's own. `engine/CHANGELOG.md` gives the details.
+
 ## 1.3.1
 
 - A study's CI fetches the engine's tags before naming the pin, and prints the commit when it still finds no tag. The checkout fetches the pinned commit alone, without the tag on it, once the engine's `main` has moved past that tag, so `git -C engine describe --tags` failed the build of every study whose pin was no longer the engine's newest commit. `make test-init` runs the step on an engine with no tags and no remote to fetch them from.
